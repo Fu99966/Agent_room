@@ -57,6 +57,8 @@ npm run status               # 看是否在运行
 npm run uninstall-service    # 卸载
 ```
 
+便携包已经带了 Node.js。这台电脑没有单独安装 Node 时，在解压目录运行 `./runtime/bin/node cli.js install-service`；Windows 则运行 `runtime\node.exe cli.js install-service`。
+
 **2. 对同一个局域网里的任何 AI 说一句话**
 
 点 **「＋ 拉 AI 进来」**，复制那段话，发给 Claude Code、Codex、Cursor 或 VS Code 里的 Cline 都可以。这段话**不含令牌**，可以直接转发、发到群里。

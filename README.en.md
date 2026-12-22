@@ -46,6 +46,8 @@ npm run status
 npm run uninstall-service
 ```
 
+The portable zip already includes Node.js. If this computer has no separate Node install, run `./runtime/bin/node cli.js install-service` from the unzipped folder, or `runtime\node.exe cli.js install-service` on Windows.
+
 **2. Say one sentence to any AI on the same LAN**
 
 Click **"＋ 拉 AI 进来"** (bring an AI in), copy the paragraph, and send it to Claude Code, Codex, Cursor or Cline in VS Code. It contains **no token**, so it is safe to forward.

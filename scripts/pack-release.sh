@@ -6,12 +6,47 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="$(node -p "require('$ROOT/package.json').version")"
+cd "$ROOT"
+VERSION="$(node -p "require('./package.json').version")"
 PLATFORM="${1:-source}"
 NODE_VERSION="${NODE_VERSION:-22.14.0}"
 OUT="$ROOT/dist-release"
 STAGE="$OUT/stage-$PLATFORM"
 NAME="Agent-Room-v${VERSION}-${PLATFORM}"
+
+win_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -w "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+
+extract_zip() {
+  local archive="$1"
+  local dest="$2"
+  mkdir -p "$dest"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$archive" -d "$dest"
+  elif tar -tf "$archive" >/dev/null 2>&1; then
+    tar -xf "$archive" -C "$dest"
+  else
+    powershell -NoProfile -Command "Expand-Archive -LiteralPath '$(win_path "$archive")' -DestinationPath '$(win_path "$dest")' -Force"
+  fi
+}
+
+make_zip() {
+  local srcdir="$1"
+  local destzip="$2"
+  rm -f "$destzip"
+  if command -v zip >/dev/null 2>&1; then
+    (cd "$srcdir" && zip -qry "$destzip" "$NAME")
+  elif tar -a -cf "$destzip" -C "$srcdir" "$NAME" >/dev/null 2>&1; then
+    :
+  else
+    powershell -NoProfile -Command "Compress-Archive -Path '$(win_path "$srcdir/$NAME")' -DestinationPath '$(win_path "$destzip")' -Force"
+  fi
+}
 
 rm -rf "$STAGE"
 mkdir -p "$STAGE/$NAME" "$OUT"
@@ -37,7 +72,7 @@ copy_app() {
 bundle_node() {
   local platform="$1"
   local dest="$2"
-  local url file
+  local url file extracted
   case "$platform" in
     darwin-arm64) file="node-v${NODE_VERSION}-darwin-arm64.tar.gz" ;;
     darwin-x64) file="node-v${NODE_VERSION}-darwin-x64.tar.gz" ;;
@@ -51,13 +86,14 @@ bundle_node() {
   curl -fsSL "$url" -o "$OUT/$file"
   mkdir -p "$dest/runtime"
   if [[ "$file" == *.zip ]]; then
-    unzip -q "$OUT/$file" -d "$OUT/node-$platform"
-    cp "$OUT/node-$platform/node-v${NODE_VERSION}-win-x64/node.exe" "$dest/runtime/node.exe"
+    extract_zip "$OUT/$file" "$OUT/node-$platform"
+    extracted="$OUT/node-$platform/node-v${NODE_VERSION}-win-x64"
+    cp -R "$extracted"/. "$dest/runtime/"
   else
     tar -xzf "$OUT/$file" -C "$OUT"
-    mkdir -p "$dest/runtime/bin"
-    cp "$OUT/node-v${NODE_VERSION}-${platform}/bin/node" "$dest/runtime/bin/node"
-    chmod +x "$dest/runtime/bin/node"
+    extracted="$OUT/node-v${NODE_VERSION}-${platform}"
+    cp -R "$extracted"/. "$dest/runtime/"
+    chmod +x "$dest/runtime/bin/node" "$dest/runtime/bin/npm" "$dest/runtime/bin/npx" || true
   fi
 }
 
@@ -66,13 +102,5 @@ if [ "$PLATFORM" != "source" ]; then
   bundle_node "$PLATFORM" "$STAGE/$NAME"
 fi
 
-(
-  cd "$STAGE"
-  if command -v zip >/dev/null 2>&1; then
-    zip -qry "$OUT/${NAME}.zip" "$NAME"
-  else
-    node -e "const {execFileSync}=require('child_process'); execFileSync('powershell', ['-NoProfile','-Command', 'Compress-Archive -Path ${NAME} -DestinationPath ${OUT}/${NAME}.zip -Force'], {stdio:'inherit'})"
-  fi
-)
-
+make_zip "$STAGE" "$OUT/${NAME}.zip"
 echo "$OUT/${NAME}.zip"

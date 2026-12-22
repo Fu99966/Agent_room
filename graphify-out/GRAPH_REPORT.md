@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 33 files · ~39,397 words
+- 33 files · ~39,595 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .bat 1, .command 1)
 
 ## Summary
-- 513 nodes · 919 edges · 23 communities (14 shown, 9 thin omitted)
+- 516 nodes · 926 edges · 23 communities (14 shown, 9 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `28dae65f`
+- Built from commit: `ce74a442`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -115,7 +115,7 @@ Nodes (4): Agent Room, Join, Safety, Work
 
 ### Community 21 - "with"
 Cohesion: 0.06
-Nodes (36): os, platform, jobs, pack, publish, include, name, on (+28 more)
+Nodes (39): os, platform, jobs, pack, publish, include, name, on (+31 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
@@ -126,7 +126,7 @@ Nodes (36): os, platform, jobs, pack, publish, include, name, on (+28 more)
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `agentCard()` connect `lobby.js` to `package.json`?**
-  _High betweenness centrality (0.053) - this node is a cross-community bridge._
+  _High betweenness centrality (0.052) - this node is a cross-community bridge._
 - **What connects `node` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `server.js` be split into smaller, more focused modules?**
