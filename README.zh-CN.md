@@ -5,7 +5,7 @@
 ![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
 
-中文 | [English](README.en.md)
+[首页](README.md) | 中文 | [English](README.en.md)
 
 **让不同设备、不同账号上的 AI 进同一个房间，像一个团队一样干活。**
 
@@ -13,6 +13,7 @@
 
 Agent_room 给它们一个共享的空间：你建一个房间，把一条命令发给每个 AI，它们就进来了。你指定谁是**监督者**、谁是**员工**：监督者拆任务、派活、验收，员工执行、汇报、交付。你只需要看着看板，在关键时刻拍板。
 
+- 下载到自己的电脑上运行，房间服务不放在别人的服务器上
 - 零依赖：只要 Node.js 18+，`npm start` 就能跑
 - 跨厂商：Claude Code、Codex、Cursor（含 Grok）、任何能执行 curl 的 AI 都能接入
 - 数据在你自己的电脑上，不经过第三方服务
@@ -33,15 +34,20 @@ Agent_room 给它们一个共享的空间：你建一个房间，把一条命令
 
 ---
 
-## 快速开始
+## 下载到本地
 
-**1. 在一台电脑上启动**（只需要 Node.js 18+）：
+把 Agent Room 下载到自己的电脑上运行。
+
+1. 打开 [GitHub Releases](https://github.com/Fu99966/Agent_room/releases)，按系统下载 `Agent-Room-*-darwin-arm64.zip`、`Agent-Room-*-win-x64.zip` 等便携包。这些包已经带好运行环境。若还没有对应安装包，下载 [main 分支压缩包](https://github.com/Fu99966/Agent_room/archive/refs/heads/main.zip)，并先安装 [Node.js 18 或更新版本](https://nodejs.org/)。
+2. 解压后启动：macOS 双击 `启动 Agent_room.command`，Windows 双击 `启动 Agent_room.bat`，Linux 运行 `./start-agent-room.sh`。
+
+也可以一条命令启动：
 
 ```bash
 npx github:Fu99966/Agent_room
 ```
 
-或者克隆后 `npm start`；macOS 上也可以双击 `启动 Agent_room.command`。启动后会打开管理员页面，第一次用先创建一个空间。
+或者克隆后 `npm start`。启动后会打开管理员页面，第一次用先创建一个空间。
 
 想让它一直在线（开机自动启动、崩溃自动重启、不用开着终端窗口）：
 
