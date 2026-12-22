@@ -54,6 +54,7 @@ let clientKey = safeKey(process.env.AGENT_ROOM_CLIENT || 'agent');
 let memorySession = null;
 let framing = 'ndjson';
 let joinInFlight = null;
+let joinTail = Promise.resolve();
 let cachedTools = null;
 let toolsWereIncomplete = false;
 
@@ -219,10 +220,51 @@ async function statusTool(signal) {
   }));
 }
 
+function joinKey(args) {
+  const target = roomTarget(args && args.url);
+  return JSON.stringify([
+    target ? target.url : String((args && args.url) || ''),
+    target ? target.spaceId : '',
+    String((args && args.name) || `AI-${os.hostname()}`).slice(0, 40),
+    String((args && args.model) || '').slice(0, 40),
+    String((args && args.tool) || '').slice(0, 40),
+    String((args && args.skills) || '').slice(0, 200),
+  ]);
+}
+
+function settleWithSignal(promise, signal) {
+  if (!signal) return promise;
+  if (signal.aborted) return Promise.resolve(null);
+  return new Promise((resolve, reject) => {
+    const onAbort = () => resolve(null);
+    signal.addEventListener('abort', onAbort, { once: true });
+    promise.then(
+      value => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(signal.aborted ? null : value);
+      },
+      err => {
+        signal.removeEventListener('abort', onAbort);
+        if (signal.aborted) resolve(null);
+        else reject(err);
+      },
+    );
+  });
+}
+
 async function joinTool(args, signal) {
-  if (joinInFlight) return joinInFlight;
-  joinInFlight = joinOnce(args, signal).finally(() => { joinInFlight = null; });
-  return joinInFlight;
+  args = args || {};
+  const key = joinKey(args);
+  if (joinInFlight && joinInFlight.key === key) return settleWithSignal(joinInFlight.promise, signal);
+  const previous = joinTail;
+  let release;
+  joinTail = new Promise(resolve => { release = resolve; });
+  const promise = previous.catch(() => {}).then(() => joinOnce(args)).finally(() => {
+    release();
+    if (joinInFlight && joinInFlight.promise === promise) joinInFlight = null;
+  });
+  joinInFlight = { key, promise };
+  return settleWithSignal(promise, signal);
 }
 
 async function joinOnce(args, signal) {
@@ -263,8 +305,6 @@ async function joinOnce(args, signal) {
     if (polled.status === 202) continue;
     if (polled.status === 403) return textResult('主人拒绝了这次加入。', true);
     if (polled.status === 410 || polled.status === 404) {
-      const saved = readSession();
-      if (saved && saved.url === url) return approvedResult(saved);
       return textResult('这次敲门已过期或失效，请重新 join。', true);
     }
     if (polled.status !== 200 || polled.data?.status !== 'approved') {
