@@ -204,9 +204,9 @@
     "semantic_hash": ""
   },
   "scripts/pack-release.sh": {
-    "mtime": 1797933156.0266626,
-    "seen": 1797933178.3249242,
-    "ast_hash": "d0ac0ca6e9890b3e99ba107f7874061a",
+    "mtime": 1797933527.8213181,
+    "seen": 1797933532.2024403,
+    "ast_hash": "6cdbe954e1ea12b4727e6400219a294f",
     "semantic_hash": ""
   },
   "start-agent-room.sh": {

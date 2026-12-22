@@ -35,16 +35,22 @@ extract_zip() {
   fi
 }
 
+is_zip() {
+  node -e "const fs=require('fs'); const b=fs.readFileSync(process.argv[1]); process.exit(b.length>=2 && b[0]===0x50 && b[1]===0x4b ? 0 : 1)" "$1"
+}
+
 make_zip() {
   local srcdir="$1"
   local destzip="$2"
   rm -f "$destzip"
   if command -v zip >/dev/null 2>&1; then
     (cd "$srcdir" && zip -qry "$destzip" "$NAME")
-  elif tar -a -cf "$destzip" -C "$srcdir" "$NAME" >/dev/null 2>&1; then
-    :
   else
     powershell -NoProfile -Command "Compress-Archive -Path '$(win_path "$srcdir/$NAME")' -DestinationPath '$(win_path "$destzip")' -Force"
+  fi
+  if ! is_zip "$destzip"; then
+    echo "release archive is not a zip: $destzip" >&2
+    exit 1
   fi
 }
 
