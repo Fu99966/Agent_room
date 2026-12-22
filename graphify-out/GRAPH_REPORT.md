@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 30 files · ~33,293 words
+- 30 files · ~34,607 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 2, .command 1)
 
 ## Summary
-- 415 nodes · 738 edges · 21 communities (13 shown, 8 thin omitted)
-- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 25 edges (avg confidence: 0.85)
+- 431 nodes · 778 edges · 21 communities (13 shown, 8 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 28 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `27dc08d5`
+- Built from commit: `f52159e3`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -40,13 +40,13 @@
 1. `api()` - 37 edges
 2. `enter()` - 17 edges
 3. `esc()` - 16 edges
-4. `toast()` - 12 edges
-5. `now()` - 12 edges
-6. `log()` - 11 edges
-7. `openDetail()` - 11 edges
-8. `renderMsgs()` - 11 edges
-9. `main()` - 10 edges
-10. `renderAll()` - 10 edges
+4. `now()` - 12 edges
+5. `toast()` - 12 edges
+6. `openDetail()` - 11 edges
+7. `renderMsgs()` - 11 edges
+8. `log()` - 11 edges
+9. `renderAll()` - 10 edges
+10. `main()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `saveState()` --indirect_call--> `token()`  [INFERRED]
@@ -88,7 +88,7 @@ Cohesion: 0.14
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
 ### Community 7 - "runner.js"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (26): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+18 more)
 
 ### Community 8 - "lobby.js"
@@ -100,8 +100,8 @@ Cohesion: 0.08
 Nodes (25): jobs, test, node, os, name, on, pull_request, push (+17 more)
 
 ### Community 16 - "mcp/server.js"
-Cohesion: 0.16
-Nodes (22): buf, callTool(), consume(), dispatch(), fs, handle(), JOIN_MS, joinTool() (+14 more)
+Cohesion: 0.11
+Nodes (36): buf, callTool(), clientKey, consume(), dispatch(), fileHeaders(), fs, handle() (+28 more)
 
 ### Community 17 - "Agent Room"
 Cohesion: 0.40
@@ -113,7 +113,7 @@ Nodes (4): Agent Room, Join, Safety, Work
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 196 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 201 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
@@ -126,7 +126,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `server.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06252587991718427 - nodes in this community are weakly interconnected._
 - **Why does `token()` connect `runner.js` to `server.js`, `bridge.js`?**
-  _High betweenness centrality (0.013) - this node is a cross-community bridge._
+  _High betweenness centrality (0.012) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
 - **Should `bridge.js` be split into smaller, more focused modules?**

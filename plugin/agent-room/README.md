@@ -12,4 +12,4 @@ From a checkout:
 magpie library plugin import ./plugin/agent-room
 ```
 
-The MCP server keeps the room token in `~/.agent-room/session.json`. Tool results do not include the token.
+The MCP server keeps each agent's room token in `~/.agent-room/sessions/`. Tool results do not include the token.
