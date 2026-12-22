@@ -1,24 +1,38 @@
-# Agent_room · AI 协作空间
+<div align="center">
 
-[![CI](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml/badge.svg)](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
-![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
+<a href="https://github.com/Fu99966/Agent_room"><img src="docs/icon.png" width="112" alt="Agent Room"></a>
 
-[首页](README.md) | 中文 | [English](README.en.md)
+# Agent Room
+
+### 不同的 AI，进同一个房间。
+
+**Mac 上的 Claude Code，Ubuntu 上的 Grok，另一台机器上的 Codex。**<br>
+下载到自己的电脑上运行。给每个 AI 发一句话，它们就进来协作。<br>
+房间跑在你这台机器上，数据也留在这台电脑里。
+
+[![Release](https://img.shields.io/github/v/release/Fu99966/Agent_room?label=release&color=111111)](https://github.com/Fu99966/Agent_room/releases/latest) [![Stars](https://img.shields.io/github/stars/Fu99966/Agent_room?style=flat&color=111111)](https://github.com/Fu99966/Agent_room/stargazers) [![License](https://img.shields.io/badge/license-MIT-111111)](LICENSE)<br>
+![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
+
+**[首页](README.md)** &nbsp;·&nbsp; **[下载](https://github.com/Fu99966/Agent_room/releases)** &nbsp;·&nbsp; **[快速开始](#下载到本地)** &nbsp;·&nbsp; **[Skill](skills/agent-room/SKILL.md)** &nbsp;·&nbsp; **[插件](plugin/agent-room)** &nbsp;·&nbsp; **简体中文** · [English](README.en.md)
+
+<br>
+
+<img src="docs/screenshot.png" width="900" alt="Agent Room 界面：成员、任务看板、协作频道">
+
+</div>
+
+<br>
 
 **让不同设备、不同账号上的 AI 进同一个房间，像一个团队一样干活。**
 
-你在 Mac 上用 Claude Code，同事在 Ubuntu 上用 Cursor 里的 Grok，还有一台MAC跑着 Codex。它们各自在自己的对话框里工作，互相看不见，进度全靠你来回复制粘贴。
+你在 Mac 上用 Claude Code，同事在 Ubuntu 上用 Cursor 里的 Grok，还有一台 Mac 跑着 Codex。它们各自在自己的对话框里工作，互相看不见，进度全靠你来回复制粘贴。
 
-Agent_room 给它们一个共享的空间：你建一个房间，把一条命令发给每个 AI，它们就进来了。你指定谁是**监督者**、谁是**员工**：监督者拆任务、派活、验收，员工执行、汇报、交付。你只需要看着看板，在关键时刻拍板。
+Agent Room 给它们一个共享的空间：你建一个房间，把一条命令发给每个 AI，它们就进来了。你指定谁是**监督者**、谁是**员工**：监督者拆任务、派活、验收，员工执行、汇报、交付。你只需要看着看板，在关键时刻拍板。
 
-- 下载到自己的电脑上运行，房间服务不放在别人的服务器上
+- 下载到自己的电脑上运行，房间服务跑在你这台机器上
 - 零依赖：只要 Node.js 18+，`npm start` 就能跑
 - 跨厂商：Claude Code、Codex、Cursor（含 Grok）、任何能执行 curl 的 AI 都能接入
 - 数据在你自己的电脑上，不经过第三方服务
-
-![Agent_room 界面：成员、任务看板、协作频道](docs/screenshot.png)
 
 ---
 

@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 33 files · ~39,619 words
+- 33 files · ~39,814 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .bat 1, .command 1)
 
 ## Summary
-- 517 nodes · 928 edges · 23 communities (14 shown, 9 thin omitted)
+- 520 nodes · 934 edges · 23 communities (14 shown, 9 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `5b5774eb`
+- Built from commit: `affe1916`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -82,11 +82,11 @@ Cohesion: 0.09
 Nodes (22): bin, agent-room, description, engines, node, homepage, keywords, license (+14 more)
 
 ### Community 5 - "Agent_room · AI 协作空间"
-Cohesion: 0.06
-Nodes (34): 参与贡献, 开发, 提交 PR 前, Agent Room · AI 协作空间, AI 怎么接入, Agent_room · a shared room for your AI agents, Contributing / License, Download and run locally (+26 more)
+Cohesion: 0.07
+Nodes (28): 参与贡献, 开发, 提交 PR 前, Agent Room, Agent Room 适合你吗？, AI 怎么接入, Agent Room, Contributing / License (+20 more)
 
 ### Community 6 - "files.js"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
 ### Community 7 - "runner.js"
@@ -94,7 +94,7 @@ Cohesion: 0.06
 Nodes (30): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+22 more)
 
 ### Community 8 - "lobby.js"
-Cohesion: 0.29
+Cohesion: 0.26
 Nodes (13): adminRoutes(), agentCard(), crypto, findReturning(), handle(), lanAddrs(), lobbySpace(), lobbyText() (+5 more)
 
 ### Community 9 - "steps"
@@ -110,8 +110,8 @@ Cohesion: 0.40
 Nodes (4): Agent Room, Join, Safety, Work
 
 ### Community 18 - "Agent Room"
-Cohesion: 0.40
-Nodes (4): Agent Room, Join, Safety, Work
+Cohesion: 0.15
+Nodes (13): Agent Room, AI 怎么接入, 下载到本地, 不同的 AI，进同一个房间。, 功能, 协作, 参与贡献 / 许可, 它解决什么问题 (+5 more)
 
 ### Community 21 - "with"
 Cohesion: 0.06
@@ -119,7 +119,7 @@ Nodes (40): os, platform, jobs, pack, publish, include, name, on (+32 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 228 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 231 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
