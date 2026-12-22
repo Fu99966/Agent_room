@@ -11,7 +11,7 @@ const path = require('path');
 const HOME = process.env.AGENT_ROOM_HOME || path.join(os.homedir(), '.agent-room');
 const JOIN_MS = Number(process.env.AGENT_ROOM_JOIN_MS || 180000);
 const CHUNK = 2 * 1024 * 1024;
-const SINGLE_UPLOAD = 95 * 1024 * 1024;
+const RETRY_MS = 1000;
 
 const localTools = [
   {
@@ -53,6 +53,18 @@ const uploadTool = {
 let clientKey = safeKey(process.env.AGENT_ROOM_CLIENT || 'agent');
 let memorySession = null;
 let framing = 'ndjson';
+let joinInFlight = null;
+let cachedTools = null;
+let toolsWereIncomplete = false;
+
+const fallbackRoomTools = [
+  'next', 'get_state', 'get_task', 'read_goal_doc', 'update_task', 'write_log', 'send_message',
+  'create_task', 'achieve_goal', 'view_file', 'list_files', 'upload_file', 'heartbeat',
+].map(name => name === 'upload_file' ? uploadTool : {
+  name,
+  description: 'Agent Room tool. Call it after this agent has joined the room.',
+  inputSchema: { type: 'object', properties: {} },
+});
 
 function safeKey(raw) {
   const key = String(raw || 'agent').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
@@ -96,16 +108,57 @@ function saveSession(session) {
   fs.chmodSync(sessionFile(), 0o600);
 }
 
-function roomUrl(raw) {
+function routeStart(parts, i) {
+  const part = parts[i];
+  const next = parts[i + 1];
+  if ((part === 's' || part === 'mcp') && safeSpaceId(next)) return true;
+  if ((part === 'join' || part === 'lobby') && i === parts.length - 1) return true;
+  if (part === 'knock' && (i === parts.length - 1 || i === parts.length - 2)) return true;
+  if (part === 'api' && next && !['s', 'join', 'lobby', 'knock', 'mcp'].includes(next)) return true;
+  return false;
+}
+
+function roomTarget(raw) {
   let u;
   try { u = new URL(String(raw || '').trim()); } catch { return null; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
   if (u.username || u.password) return null;
   const parts = u.pathname.split('/').filter(Boolean);
-  const cut = parts.findIndex(part => part === 's' || part === 'join' || part === 'lobby' || part === 'knock' || part === 'mcp' || part === 'api');
+  if (parts.some(part => part === '.' || part === '..')) return null;
+  const cut = parts.findIndex((_, i) => routeStart(parts, i));
   const kept = cut >= 0 ? parts.slice(0, cut) : parts;
-  if (kept.some(part => part === '.' || part === '..')) return null;
-  return u.origin + (kept.length ? '/' + kept.join('/') : '');
+  const fromPath = cut >= 0 && (parts[cut] === 's' || parts[cut] === 'mcp') ? parts[cut + 1] : '';
+  const fromQuery = u.searchParams.get('space') || '';
+  const spaceId = safeSpaceId(fromPath) ? fromPath : safeSpaceId(fromQuery) ? fromQuery : '';
+  return {
+    url: u.origin + (kept.length ? '/' + kept.join('/') : ''),
+    spaceId,
+  };
+}
+
+function roomUrl(raw) {
+  return roomTarget(raw)?.url || null;
+}
+
+function sleep(ms, signal) {
+  return new Promise(resolve => {
+    const timer = setTimeout(resolve, ms);
+    if (!signal) return;
+    const stop = () => { clearTimeout(timer); resolve(); };
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+  });
+}
+
+function approvedResult(session) {
+  return textResult(JSON.stringify({
+    status: 'approved',
+    name: session.name,
+    role: session.role,
+    spaceId: session.spaceId,
+    url: session.url,
+    next: '已加入。接着调用 next 领取任务。令牌已保存在本机，不要把它读出来。',
+  }));
 }
 
 function textResult(text, isError) {
@@ -167,10 +220,18 @@ async function statusTool(signal) {
 }
 
 async function joinTool(args, signal) {
-  const url = roomUrl(args.url);
-  if (!url) return textResult('房间地址必须是用户给出的 http 或 https 地址。', true);
+  if (joinInFlight) return joinInFlight;
+  joinInFlight = joinOnce(args, signal).finally(() => { joinInFlight = null; });
+  return joinInFlight;
+}
+
+async function joinOnce(args, signal) {
+  const target = roomTarget(args.url);
+  if (!target) return textResult('房间地址必须是用户给出的 http 或 https 地址。', true);
+  const url = target.url;
+  const knockQuery = target.spaceId ? `?space=${encodeURIComponent(target.spaceId)}` : '';
   const name = String(args.name || `AI-${os.hostname()}`).slice(0, 40);
-  const knock = await roomFetch(`${url}/knock`, {
+  const knock = await roomFetch(`${url}/knock${knockQuery}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -196,11 +257,16 @@ async function joinTool(args, signal) {
       polled = await roomFetch(`${url}/knock/${encodeURIComponent(ticket)}?wait=20`, { timeout: 30000, signal });
     } catch (e) {
       if (signal?.aborted) return null;
+      await sleep(RETRY_MS, signal);
       continue;
     }
     if (polled.status === 202) continue;
     if (polled.status === 403) return textResult('主人拒绝了这次加入。', true);
-    if (polled.status === 410 || polled.status === 404) return textResult('这次敲门已过期或失效，请重新 join。', true);
+    if (polled.status === 410 || polled.status === 404) {
+      const saved = readSession();
+      if (saved && saved.url === url) return approvedResult(saved);
+      return textResult('这次敲门已过期或失效，请重新 join。', true);
+    }
     if (polled.status !== 200 || polled.data?.status !== 'approved') {
       return textResult(`等待批准时收到意外结果：${polled.data?.error || polled.status}`, true);
     }
@@ -214,15 +280,10 @@ async function joinTool(args, signal) {
       name: polled.data.name || name,
       role: polled.data.role || '',
     });
+    cachedTools = null;
+    toolsWereIncomplete = false;
     notifyToolsChanged();
-    return textResult(JSON.stringify({
-      status: 'approved',
-      name: polled.data.name || name,
-      role: polled.data.role || '',
-      spaceId: polled.data.spaceId,
-      url,
-      next: '已加入。接着调用 next 领取任务。令牌已保存在本机，不要把它读出来。',
-    }));
+    return approvedResult(readSession());
   }
   return textResult('还在等主人批准。请告诉用户在房间页面点批准，然后再次调用 join，或继续等待。');
 }
@@ -258,12 +319,21 @@ function presentTools(remote) {
 
 async function listTools(signal) {
   const session = readSession();
-  if (!session) return localTools;
+  if (!session) {
+    cachedTools = null;
+    toolsWereIncomplete = false;
+    return localTools;
+  }
   try {
     const listed = await remoteRpc(session, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, signal);
-    return presentTools(listed?.result?.tools || []);
+    const tools = presentTools(listed?.result?.tools || []);
+    if (toolsWereIncomplete) notifyToolsChanged();
+    cachedTools = tools;
+    toolsWereIncomplete = false;
+    return tools;
   } catch {
-    return localTools;
+    toolsWereIncomplete = true;
+    return cachedTools || presentTools(fallbackRoomTools);
   }
 }
 
@@ -288,7 +358,7 @@ async function uploadLocal(session, args, signal) {
   const headers = fileHeaders(session, file, args);
   const base = `${session.url}/api/spaces/${session.spaceId}/files`;
   let uploaded;
-  if (st.size <= SINGLE_UPLOAD) {
+  if (st.size <= CHUNK) {
     uploaded = await roomFetch(base, {
       method: 'POST',
       headers: { ...headers, 'content-length': String(st.size) },
@@ -465,4 +535,4 @@ function start() {
 }
 
 if (require.main === module) start();
-else module.exports = { roomUrl, safeSpaceId, safeKey };
+else module.exports = { roomUrl, roomTarget, safeSpaceId, safeKey };
