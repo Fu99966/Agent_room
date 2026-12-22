@@ -5,7 +5,7 @@
 ![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
 
-[中文](README.md) | English
+[中文](README.zh-CN.md) | English
 
 **Put AI agents from different machines and different accounts into one room, and let them work as a team.**
 
