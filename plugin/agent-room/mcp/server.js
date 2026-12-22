@@ -679,8 +679,9 @@ function listedRoomTools(tools) {
 function announceToolsIfChanged() {
   // Codex sends the thread id on a later tool call, after the host already
   // cached the startup list. Use the session this call already loaded.
-  // Retrying the lock here can announce room tools while status still says
-  // the agent has not joined. Mark the list as seen only after tools/list
+  // Do not read the session again after the reply is built: a released lock
+  // could load it then, and this call would neither report the join nor
+  // ask the host to refresh. Mark the list as seen only after tools/list
   // is actually written, so a cancelled list still asks the host to refresh.
   const hasRoomTools = !!memorySession;
   if (hasRoomTools === hostSeesRoomTools) return;
@@ -802,7 +803,7 @@ async function handle(msg, signal) {
       const result = await callTool(msg.params?.name, msg.params?.arguments, signal);
       if (!result) return null;
       announceToolsIfChanged();
-      return { jsonrpc: '2.0', id: msg.id, result: redact(result, readSession()?.token) };
+      return { jsonrpc: '2.0', id: msg.id, result: redact(result, memorySession?.token) };
     }
     return { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: '未知方法' } };
   } catch (e) {
