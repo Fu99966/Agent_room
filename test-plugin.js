@@ -318,6 +318,65 @@ async function waitKnock(spaceId, admin, name) {
     const keptSession = JSON.parse(fs.readFileSync(path.join(HOME, 'sessions', 'missing-agent.json'), 'utf8'));
     assert.equal(keptSession.spaceId, spaceId);
 
+    const retry = startMcp();
+    children.push(retry);
+    const retryCall = rpcClient(retry);
+    await retryCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'retry-agent', version: '0' } });
+    const firstA = retryCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${olderBody.spaceId}`, name: 'Grok-重试A', model: 'grok', tool: 'Cursor' } });
+    const firstB = retryCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${newerBody.spaceId}`, name: 'Grok-重试B', model: 'grok', tool: 'Cursor' } });
+    const retryTicketA = await waitKnock(olderBody.spaceId, olderBody.token, 'Grok-重试A');
+    assert.ok(retryTicketA, '重试测试应先敲到第一个空间');
+    const againA = retryCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${olderBody.spaceId}`, name: 'Grok-重试A', model: 'grok', tool: 'Cursor' } });
+    const retryApprovedA = await fetch(`${B}/api/spaces/${olderBody.spaceId}/knocks/${retryTicketA}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + olderBody.token }, body: JSON.stringify({ role: 'employee' }),
+    });
+    assert.equal(retryApprovedA.status, 200);
+    const retryJoinedA = await firstA.promise;
+    const retryJoinedAgain = await againA.promise;
+    assert.ok(retryJoinedA.result.content[0].text.includes(olderBody.spaceId), retryJoinedA.result.content[0].text);
+    assert.ok(retryJoinedAgain.result.content[0].text.includes(olderBody.spaceId), retryJoinedAgain.result.content[0].text);
+    const pendingA = await fetch(`${B}/api/spaces/${olderBody.spaceId}/knocks`, { headers: { authorization: 'Bearer ' + olderBody.token } });
+    const pendingABody = await pendingA.json();
+    assert.ok(!(pendingABody.knocks || []).some(k => k.name === 'Grok-重试A'), '重试不应再敲一次第一个空间');
+    const retryTicketB = await waitKnock(newerBody.spaceId, newerBody.token, 'Grok-重试B');
+    assert.ok(retryTicketB, '排在后面的加入仍应敲到自己的空间');
+    const retryApprovedB = await fetch(`${B}/api/spaces/${newerBody.spaceId}/knocks/${retryTicketB}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + newerBody.token }, body: JSON.stringify({ role: 'employee' }),
+    });
+    assert.equal(retryApprovedB.status, 200);
+    const retryJoinedB = await firstB.promise;
+    assert.ok(retryJoinedB.result.content[0].text.includes(newerBody.spaceId), retryJoinedB.result.content[0].text);
+
+    const drop = startMcp();
+    children.push(drop);
+    const dropCall = rpcClient(drop);
+    await dropCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'drop-agent', version: '0' } });
+    const dropFirst = dropCall('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-放弃', model: 'grok', tool: 'Cursor' } });
+    const dropFirstTicket = await waitKnock(spaceId, admin, 'Grok-放弃');
+    assert.ok(dropFirstTicket, '取消后不应改会话的测试要先加入原空间');
+    assert.equal((await fetch(`${B}/api/spaces/${spaceId}/knocks/${dropFirstTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
+    })).status, 200);
+    assert.ok((await dropFirst).result.content[0].text.includes(spaceId));
+    const dropQueuedA = dropCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${olderBody.spaceId}`, name: 'Grok-放弃旧', model: 'grok', tool: 'Cursor' } });
+    const dropQueuedB = dropCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${newerBody.spaceId}`, name: 'Grok-放弃新', model: 'grok', tool: 'Cursor' } });
+    const dropTicketA = await waitKnock(olderBody.spaceId, olderBody.token, 'Grok-放弃旧');
+    assert.ok(dropTicketA, '取消排队加入前应先有进行中的敲门');
+    dropCall.cancel(dropQueuedB.id);
+    dropQueuedB.promise.catch(() => {});
+    dropCall.cancel(dropQueuedA.id);
+    dropQueuedA.promise.catch(() => {});
+    await new Promise(resolve => setTimeout(resolve, 200));
+    assert.equal((await fetch(`${B}/api/spaces/${olderBody.spaceId}/knocks/${dropTicketA}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + olderBody.token }, body: JSON.stringify({ role: 'employee' }),
+    })).status, 200);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const dropSession = JSON.parse(fs.readFileSync(path.join(HOME, 'sessions', 'drop-agent.json'), 'utf8'));
+    assert.equal(dropSession.spaceId, spaceId, '取消后的加入不应改掉已保存的会话');
+    const newerKnocks = await fetch(`${B}/api/spaces/${newerBody.spaceId}/knocks`, { headers: { authorization: 'Bearer ' + newerBody.token } });
+    const newerKnockBody = await newerKnocks.json();
+    assert.ok(!(newerKnockBody.knocks || []).some(k => k.name === 'Grok-放弃新'), '已取消的排队加入不应再敲门');
+
     const skill = fs.readFileSync(path.join(__dirname, 'skills/agent-room/SKILL.md'), 'utf8');
     const packed = fs.readFileSync(path.join(__dirname, 'plugin/agent-room/skills/agent-room/SKILL.md'), 'utf8');
     assert.equal(skill, packed, '插件里的 Skill 应与仓库 Skill 一致');

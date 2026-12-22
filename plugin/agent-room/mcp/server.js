@@ -53,7 +53,7 @@ const uploadTool = {
 let clientKey = safeKey(process.env.AGENT_ROOM_CLIENT || 'agent');
 let memorySession = null;
 let framing = 'ndjson';
-let joinInFlight = null;
+const joins = new Map();
 let joinTail = Promise.resolve();
 let cachedTools = null;
 let toolsWereIncomplete = false;
@@ -252,19 +252,58 @@ function settleWithSignal(promise, signal) {
   });
 }
 
+function dropJoinWaiter(entry, key) {
+  entry.waiters--;
+  if (entry.waiters > 0) return;
+  entry.controller.abort();
+  if (joins.get(key) === entry) joins.delete(key);
+}
+
 async function joinTool(args, signal) {
   args = args || {};
   const key = joinKey(args);
-  if (joinInFlight && joinInFlight.key === key) return settleWithSignal(joinInFlight.promise, signal);
-  const previous = joinTail;
-  let release;
-  joinTail = new Promise(resolve => { release = resolve; });
-  const promise = previous.catch(() => {}).then(() => joinOnce(args)).finally(() => {
-    release();
-    if (joinInFlight && joinInFlight.promise === promise) joinInFlight = null;
-  });
-  joinInFlight = { key, promise };
-  return settleWithSignal(promise, signal);
+  let entry = joins.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    const previous = joinTail;
+    let release;
+    joinTail = new Promise(resolve => { release = resolve; });
+    const created = { key, controller, waiters: 0, promise: null };
+    created.promise = previous.catch(() => {}).then(() => {
+      if (controller.signal.aborted) return null;
+      return joinOnce(args, controller.signal);
+    }).finally(() => {
+      release();
+      if (joins.get(key) === created) joins.delete(key);
+    });
+    joins.set(key, created);
+    entry = created;
+  }
+  entry.waiters++;
+  let released = false;
+  const releaseWaiter = aborted => {
+    if (released) return;
+    released = true;
+    if (aborted) dropJoinWaiter(entry, key);
+    else entry.waiters--;
+  };
+  if (signal?.aborted) {
+    releaseWaiter(true);
+    return null;
+  }
+  const onAbort = () => releaseWaiter(true);
+  if (signal) signal.addEventListener('abort', onAbort, { once: true });
+  try {
+    const result = await settleWithSignal(entry.promise, signal);
+    releaseWaiter(Boolean(signal?.aborted));
+    return result;
+  } catch (e) {
+    releaseWaiter(Boolean(signal?.aborted));
+    if (signal?.aborted) return null;
+    throw e;
+  } finally {
+    if (signal) signal.removeEventListener('abort', onAbort);
+  }
 }
 
 async function joinOnce(args, signal) {
@@ -273,19 +312,26 @@ async function joinOnce(args, signal) {
   const url = target.url;
   const knockQuery = target.spaceId ? `?space=${encodeURIComponent(target.spaceId)}` : '';
   const name = String(args.name || `AI-${os.hostname()}`).slice(0, 40);
-  const knock = await roomFetch(`${url}/knock${knockQuery}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      name,
-      host: os.hostname(),
-      model: String(args.model || '').slice(0, 40),
-      tool: String(args.tool || '').slice(0, 40),
-      skills: String(args.skills || '').slice(0, 200),
-    }),
-    timeout: 15000,
-    signal,
-  });
+  if (signal?.aborted) return null;
+  let knock;
+  try {
+    knock = await roomFetch(`${url}/knock${knockQuery}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        name,
+        host: os.hostname(),
+        model: String(args.model || '').slice(0, 40),
+        tool: String(args.tool || '').slice(0, 40),
+        skills: String(args.skills || '').slice(0, 200),
+      }),
+      timeout: 15000,
+      signal,
+    });
+  } catch (e) {
+    if (signal?.aborted) return null;
+    throw e;
+  }
   if (knock.status !== 200 && knock.status !== 201) {
     return textResult(`敲门失败：${knock.data?.error || knock.status}`, true);
   }
@@ -313,6 +359,7 @@ async function joinOnce(args, signal) {
     if (!safeSpaceId(polled.data.spaceId) || !polled.data.token) {
       return textResult('房间批准结果无效，没有保存身份。', true);
     }
+    if (signal?.aborted) return null;
     saveSession({
       url,
       spaceId: polled.data.spaceId,

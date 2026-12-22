@@ -156,9 +156,9 @@
     "semantic_hash": ""
   },
   "plugin/agent-room/mcp/server.js": {
-    "mtime": 1797919221.664752,
-    "seen": 1797919303.3515267,
-    "ast_hash": "91c9416b045d28a444fe3b5eab9e6cc2",
+    "mtime": 1797919561.652344,
+    "seen": 1797919629.5282018,
+    "ast_hash": "7666136d561e496be15a4969587b0522",
     "semantic_hash": ""
   },
   "public/styles.css": {
@@ -168,9 +168,9 @@
     "semantic_hash": ""
   },
   "test-plugin.js": {
-    "mtime": 1797919242.1287014,
-    "seen": 1797919303.3515363,
-    "ast_hash": "fd43f6aeef385d94e195b91cc893e902",
+    "mtime": 1797919570.3283415,
+    "seen": 1797919629.528213,
+    "ast_hash": "7f6c0116c4fdc41d812e2c0cef39b17a",
     "semantic_hash": ""
   },
   "README.zh-CN.md": {
