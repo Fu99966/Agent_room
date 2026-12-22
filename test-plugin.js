@@ -554,12 +554,20 @@ async function waitKnock(spaceId, admin, name) {
     children.push(codexAgain);
     const codexAgainCall = rpcClient(codexAgain);
     await codexAgainCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'codex', version: '0' } });
+    const codexRestartTools = (await codexAgainCall('tools/list')).result.tools.map(t => t.name);
+    assert.deepEqual(codexRestartTools, ['status', 'join']);
     const codexAgainStatus = await codexAgainCall('tools/call', {
       name: 'status',
       arguments: {},
       _meta: { threadId: 'thread-keep' },
     });
     assert.ok(codexAgainStatus.result.content[0].text.includes('"joined":true'), codexAgainStatus.result.content[0].text);
+    for (let i = 0; i < 20 && !codexAgainCall.notes.some(n => n.method === 'notifications/tools/list_changed'); i++) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+    assert.ok(codexAgainCall.notes.some(n => n.method === 'notifications/tools/list_changed'), 'Codex 重启后恢复会话应通知工具列表已更新');
+    const codexRestoredTools = (await codexAgainCall('tools/list')).result.tools.map(t => t.name);
+    assert.ok(codexRestoredTools.includes('next'), codexRestoredTools.join(','));
 
     const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-empty-'));
     fs.mkdirSync(path.join(emptyHome, 'sessions'), { recursive: true });

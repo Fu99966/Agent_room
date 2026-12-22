@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 30 files · ~38,477 words
+- 30 files · ~38,587 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 2, .command 1)
 
 ## Summary
-- 468 nodes · 869 edges · 21 communities (13 shown, 8 thin omitted)
+- 469 nodes · 873 edges · 21 communities (13 shown, 8 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `a91dc2c9`
+- Built from commit: `ff8a6cdb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -46,7 +46,7 @@
 7. `openDetail()` - 11 edges
 8. `renderMsgs()` - 11 edges
 9. `log()` - 11 edges
-10. `renderAll()` - 10 edges
+10. `readSession()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `saveState()` --indirect_call--> `token()`  [INFERRED]
@@ -101,7 +101,7 @@ Nodes (25): jobs, test, node, os, name, on, pull_request, push (+17 more)
 
 ### Community 16 - "mcp/server.js"
 Cohesion: 0.07
-Nodes (68): adoptIdentity(), approvedResult(), bindClient(), blockedUpload(), buf, callTool(), consume(), dispatch() (+60 more)
+Nodes (69): adoptIdentity(), announceToolsIfChanged(), approvedResult(), bindClient(), blockedUpload(), buf, callTool(), consume() (+61 more)
 
 ### Community 17 - "Agent Room"
 Cohesion: 0.40
@@ -126,7 +126,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `server.js` be split into smaller, more focused modules?**
   _Cohesion score 0.0639386189258312 - nodes in this community are weakly interconnected._
 - **Why does `token()` connect `runner.js` to `server.js`, `bridge.js`?**
-  _High betweenness centrality (0.011) - this node is a cross-community bridge._
+  _High betweenness centrality (0.010) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
 - **Should `bridge.js` be split into smaller, more focused modules?**
