@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 33 files · ~39,595 words
+- 33 files · ~39,619 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 2, .bat 1, .command 1)
 
 ## Summary
-- 516 nodes · 926 edges · 23 communities (14 shown, 9 thin omitted)
+- 517 nodes · 928 edges · 23 communities (14 shown, 9 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ce74a442`
+- Built from commit: `5b5774eb`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -115,7 +115,7 @@ Nodes (4): Agent Room, Join, Safety, Work
 
 ### Community 21 - "with"
 Cohesion: 0.06
-Nodes (39): os, platform, jobs, pack, publish, include, name, on (+31 more)
+Nodes (40): os, platform, jobs, pack, publish, include, name, on (+32 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
