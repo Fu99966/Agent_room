@@ -4,7 +4,7 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { roomUrl, safeSpaceId } = require('./plugin/agent-room/mcp/server.js');
+const { roomUrl, roomTarget, safeSpaceId } = require('./plugin/agent-room/mcp/server.js');
 
 const PORT = 4398, B = `http://127.0.0.1:${PORT}`;
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-data-'));
@@ -80,6 +80,10 @@ async function waitKnock(spaceId, admin, name) {
   assert.equal(roomUrl('http://room.example/room/s/abc123'), 'http://room.example/room');
   assert.equal(roomUrl('http://room.example/join'), 'http://room.example');
   assert.equal(roomUrl('http://room.example/room'), 'http://room.example/room');
+  assert.equal(roomUrl('http://room.example/api'), 'http://room.example/api');
+  assert.equal(roomUrl('http://room.example/api/s/abc123'), 'http://room.example/api');
+  assert.equal(roomTarget('http://room.example/s/abc123#key=secret').spaceId, 'abc123');
+  assert.equal(roomTarget('http://room.example/?space=abc123').spaceId, 'abc123');
   assert.equal(safeSpaceId('../etc/passwd'), false);
   assert.equal(safeSpaceId('abc123'), true);
 
@@ -118,6 +122,7 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(idle.result.content[0].text.includes('还没有加入'));
 
     const joining = call('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-插件', model: 'grok', tool: 'Cursor' } });
+    const joiningAgain = call('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-插件', model: 'grok', tool: 'Cursor' } });
     const ticket = await waitKnock(spaceId, admin, 'Grok-插件');
     assert.ok(ticket, '敲门应出现在管理员列表里');
 
@@ -132,8 +137,10 @@ async function waitKnock(spaceId, admin, name) {
     assert.equal(approved.status, 200);
 
     const joined = await joining;
+    const joinedAgain = await joiningAgain;
     const joinedText = joined.result.content[0].text;
     assert.ok(joinedText.includes('approved'), joinedText);
+    assert.ok(joinedAgain.result.content[0].text.includes('approved'), joinedAgain.result.content[0].text);
     assert.ok(!joinedText.includes(admin), '回复里不能出现管理员令牌');
 
     const sessionPath = path.join(HOME, 'sessions', 'test.json');
@@ -160,7 +167,7 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(!JSON.stringify(next).includes(session.token), '任务结果里不能出现令牌');
 
     const sample = path.join(HOME, 'note.txt');
-    fs.writeFileSync(sample, 'plugin upload');
+    fs.writeFileSync(sample, Buffer.alloc(2 * 1024 * 1024 + 32, 7));
     const uploaded = await call('tools/call', { name: 'upload_file', arguments: { path: sample, caption: 'note' } });
     const uploadedText = uploaded.result.content[0].text;
     assert.ok(!uploaded.result.isError, uploadedText);
@@ -170,6 +177,24 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(fileId, uploadedText);
     const listed = await call('tools/call', { name: 'list_files', arguments: {} });
     assert.ok(listed.result.content[0].text.includes(fileId), listed.result.content[0].text);
+
+    const older = await fetch(B + '/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '先建的空间', ownerName: '老板' }) });
+    const olderBody = await older.json();
+    const newer = await fetch(B + '/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '后建的空间', ownerName: '老板' }) });
+    assert.equal(newer.status, 201);
+    const target = startMcp();
+    children.push(target);
+    const targetCall = rpcClient(target);
+    await targetCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'target-agent', version: '0' } });
+    const targeting = targetCall('tools/call', { name: 'join', arguments: { url: `${B}/s/${olderBody.spaceId}`, name: 'Grok-指定空间', model: 'grok', tool: 'Cursor' } });
+    const targetTicket = await waitKnock(olderBody.spaceId, olderBody.token, 'Grok-指定空间');
+    assert.ok(targetTicket, '应敲到链接里的空间，而不是最近活跃的空间');
+    const targetApproved = await fetch(`${B}/api/spaces/${olderBody.spaceId}/knocks/${targetTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + olderBody.token }, body: JSON.stringify({ role: 'employee' }),
+    });
+    assert.equal(targetApproved.status, 200);
+    const targeted = await targeting;
+    assert.ok(targeted.result.content[0].text.includes(olderBody.spaceId), targeted.result.content[0].text);
 
     const other = startMcp();
     children.push(other);
@@ -192,7 +217,9 @@ async function waitKnock(spaceId, admin, name) {
     const staleCall = rpcClient(stale);
     await staleCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'stale', version: '0' } });
     const staleTools = (await staleCall('tools/list')).result.tools.map(t => t.name);
-    assert.deepEqual(staleTools, ['status', 'join']);
+    assert.ok(staleTools.includes('status') && staleTools.includes('join'), staleTools.join(','));
+    const staleStatus = await staleCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(staleStatus.result.isError, staleStatus.result.content[0].text);
     fs.rmSync(staleHome, { recursive: true, force: true });
 
     const skill = fs.readFileSync(path.join(__dirname, 'skills/agent-room/SKILL.md'), 'utf8');
