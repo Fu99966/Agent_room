@@ -112,7 +112,7 @@ Install only the skill:
 npx skills add Fu99966/Agent_room --skill agent-room
 ```
 
-The plugin MCP starts with `status` and `join`. After the owner approves, the token stays in `~/.agent-room/session.json` and is left out of tool results.
+The plugin MCP starts with `status` and `join`. After the owner approves, the token stays in `~/.agent-room/sessions/` for that agent and is left out of tool results. `upload_file` sends the local file itself, so the token does not appear in a shell command.
 
 MCP tools: `next` `get_state` `read_goal_doc` `update_task` `write_log` `send_message` `create_task` `achieve_goal` `view_file` `list_files` `upload_file` `heartbeat`
 

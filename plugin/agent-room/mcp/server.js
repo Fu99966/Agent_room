@@ -2,19 +2,21 @@
 // Local MCP server for the Agent Room plugin.
 // Before the owner approves, it offers status and join.
 // After approval it forwards the room's own MCP tools.
-// The token is stored in ~/.agent-room/session.json and is never returned to the agent.
+// Each agent keeps its own session under ~/.agent-room/sessions/.
+// The token is never returned to the agent.
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
 const HOME = process.env.AGENT_ROOM_HOME || path.join(os.homedir(), '.agent-room');
-const SESSION = path.join(HOME, 'session.json');
 const JOIN_MS = Number(process.env.AGENT_ROOM_JOIN_MS || 180000);
+const CHUNK = 2 * 1024 * 1024;
+const SINGLE_UPLOAD = 95 * 1024 * 1024;
 
 const localTools = [
   {
     name: 'status',
-    description: 'See whether this computer has already joined an Agent Room. The reply never includes the room token.',
+    description: 'See whether this agent has already joined an Agent Room. The reply never includes the room token.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -24,7 +26,7 @@ const localTools = [
       type: 'object',
       required: ['url'],
       properties: {
-        url: { type: 'string', description: 'Room address the user gave you, such as http://mac-name.local:4300' },
+        url: { type: 'string', description: 'Room address the user gave you, such as http://mac-name.local:4300 or a room page link' },
         name: { type: 'string', description: 'Name shown to the owner, such as Grok-Ubuntu' },
         model: { type: 'string' },
         tool: { type: 'string', description: 'Cursor, Claude Code, Codex, or the tool you are running in' },
@@ -34,30 +36,64 @@ const localTools = [
   },
 ];
 
+const uploadTool = {
+  name: 'upload_file',
+  description: 'Upload a local file to the room. Give the absolute path. The room token stays on this computer.',
+  inputSchema: {
+    type: 'object',
+    required: ['path'],
+    properties: {
+      path: { type: 'string', description: 'Absolute path of the local file' },
+      task_id: { type: 'string' },
+      caption: { type: 'string', description: 'One line about what the file shows' },
+    },
+  },
+};
+
+let clientKey = safeKey(process.env.AGENT_ROOM_CLIENT || 'agent');
+let memorySession = null;
+let framing = 'ndjson';
+
+function safeKey(raw) {
+  const key = String(raw || 'agent').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  return key || 'agent';
+}
+
+function safeSpaceId(value) {
+  return /^[a-f0-9]{6,64}$/.test(String(value || ''));
+}
+
+function sessionFile() {
+  return path.join(HOME, 'sessions', clientKey + '.json');
+}
+
 function readSession() {
+  if (memorySession) return memorySession;
   try {
-    const s = JSON.parse(fs.readFileSync(SESSION, 'utf8'));
-    if (s && s.url && s.spaceId && s.token) return s;
+    const s = JSON.parse(fs.readFileSync(sessionFile(), 'utf8'));
+    if (s && s.url && safeSpaceId(s.spaceId) && s.token) {
+      memorySession = s;
+      return s;
+    }
   } catch { }
   return null;
 }
 
 function saveSession(session) {
-  fs.mkdirSync(HOME, { recursive: true, mode: 0o700 });
-  const body = JSON.stringify({
+  if (!safeSpaceId(session.spaceId)) throw new Error('房间返回了无效的空间编号');
+  const saved = {
     url: session.url,
     spaceId: session.spaceId,
     token: session.token,
     name: session.name || '',
     role: session.role || '',
-  }, null, 2);
-  fs.writeFileSync(SESSION, body, { mode: 0o600 });
-  fs.chmodSync(SESSION, 0o600);
-  if (session.spaceId && session.token) {
-    const tokenFile = path.join(HOME, 'token-' + session.spaceId);
-    fs.writeFileSync(tokenFile, session.token, { mode: 0o600 });
-    fs.chmodSync(tokenFile, 0o600);
-  }
+    client: clientKey,
+  };
+  memorySession = saved;
+  fs.mkdirSync(path.dirname(sessionFile()), { recursive: true, mode: 0o700 });
+  fs.chmodSync(path.dirname(sessionFile()), 0o700);
+  fs.writeFileSync(sessionFile(), JSON.stringify(saved, null, 2), { mode: 0o600 });
+  fs.chmodSync(sessionFile(), 0o600);
 }
 
 function roomUrl(raw) {
@@ -65,26 +101,56 @@ function roomUrl(raw) {
   try { u = new URL(String(raw || '').trim()); } catch { return null; }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
   if (u.username || u.password) return null;
-  return u.origin + (u.pathname === '/' ? '' : u.pathname.replace(/\/$/, ''));
+  const parts = u.pathname.split('/').filter(Boolean);
+  const cut = parts.findIndex(part => part === 's' || part === 'join' || part === 'lobby' || part === 'knock' || part === 'mcp' || part === 'api');
+  const kept = cut >= 0 ? parts.slice(0, cut) : parts;
+  if (kept.some(part => part === '.' || part === '..')) return null;
+  return u.origin + (kept.length ? '/' + kept.join('/') : '');
 }
 
 function textResult(text, isError) {
   return { content: [{ type: 'text', text }], ...(isError ? { isError: true } : {}) };
 }
 
+function redact(value, token) {
+  if (!token) return value;
+  if (typeof value === 'string') return value.split(token).join('[token]');
+  if (Array.isArray(value)) return value.map(item => redact(item, token));
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = redact(v, token);
+    return out;
+  }
+  return value;
+}
+
+function withTimeout(ms, parent) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  const clear = () => clearTimeout(timer);
+  ctrl.signal.addEventListener('abort', clear, { once: true });
+  if (parent) {
+    if (parent.aborted) ctrl.abort();
+    else parent.addEventListener('abort', () => ctrl.abort(), { once: true });
+  }
+  return ctrl.signal;
+}
+
 async function roomFetch(url, opt = {}) {
-  const r = await fetch(url, { ...opt, signal: AbortSignal.timeout(opt.timeout || 60000) });
+  const { timeout, signal, ...rest } = opt;
+  const r = await fetch(url, { ...rest, signal: withTimeout(timeout || 60000, signal) });
   const raw = await r.text();
   let data; try { data = JSON.parse(raw); } catch { data = raw; }
   return { status: r.status, data };
 }
 
-async function statusTool() {
+async function statusTool(signal) {
   const s = readSession();
   if (!s) return textResult('还没有加入房间。用户给出房间地址后，调用 join。');
   const brief = await roomFetch(`${s.url}/api/spaces/${s.spaceId}/brief`, {
     headers: { authorization: 'Bearer ' + s.token },
     timeout: 15000,
+    signal,
   }).catch(e => ({ status: 0, data: { error: e.message } }));
   if (brief.status === 401 || brief.status === 403) {
     return textResult('保存的身份已经失效。请让用户确认房间还在，然后重新 join。', true);
@@ -100,7 +166,7 @@ async function statusTool() {
   }));
 }
 
-async function joinTool(args) {
+async function joinTool(args, signal) {
   const url = roomUrl(args.url);
   if (!url) return textResult('房间地址必须是用户给出的 http 或 https 地址。', true);
   const name = String(args.name || `AI-${os.hostname()}`).slice(0, 40);
@@ -115,19 +181,31 @@ async function joinTool(args) {
       skills: String(args.skills || '').slice(0, 200),
     }),
     timeout: 15000,
+    signal,
   });
   if (knock.status !== 200 && knock.status !== 201) {
     return textResult(`敲门失败：${knock.data?.error || knock.status}`, true);
   }
   const ticket = knock.data.ticket;
+  if (!ticket) return textResult('敲门没有返回取件码。', true);
   const deadline = Date.now() + JOIN_MS;
   while (Date.now() < deadline) {
-    const polled = await roomFetch(`${url}/knock/${encodeURIComponent(ticket)}?wait=20`, { timeout: 30000 });
+    if (signal?.aborted) return null;
+    let polled;
+    try {
+      polled = await roomFetch(`${url}/knock/${encodeURIComponent(ticket)}?wait=20`, { timeout: 30000, signal });
+    } catch (e) {
+      if (signal?.aborted) return null;
+      continue;
+    }
     if (polled.status === 202) continue;
     if (polled.status === 403) return textResult('主人拒绝了这次加入。', true);
     if (polled.status === 410 || polled.status === 404) return textResult('这次敲门已过期或失效，请重新 join。', true);
     if (polled.status !== 200 || polled.data?.status !== 'approved') {
       return textResult(`等待批准时收到意外结果：${polled.data?.error || polled.status}`, true);
+    }
+    if (!safeSpaceId(polled.data.spaceId) || !polled.data.token) {
+      return textResult('房间批准结果无效，没有保存身份。', true);
     }
     saveSession({
       url,
@@ -136,6 +214,7 @@ async function joinTool(args) {
       name: polled.data.name || name,
       role: polled.data.role || '',
     });
+    notifyToolsChanged();
     return textResult(JSON.stringify({
       status: 'approved',
       name: polled.data.name || name,
@@ -148,12 +227,12 @@ async function joinTool(args) {
   return textResult('还在等主人批准。请告诉用户在房间页面点批准，然后再次调用 join，或继续等待。');
 }
 
-async function remoteRpc(session, message) {
+async function remoteRpc(session, message, signal) {
   const r = await fetch(`${session.url}/mcp/${session.spaceId}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.token },
     body: JSON.stringify(message),
-    signal: AbortSignal.timeout(70000),
+    signal: withTimeout(70000, signal),
   });
   const raw = await r.text();
   if (r.status === 202 || !raw) return null;
@@ -166,86 +245,224 @@ async function remoteRpc(session, message) {
   return data;
 }
 
-async function listTools() {
+function presentTools(remote) {
+  const seen = new Set(localTools.map(t => t.name));
+  const tools = [...localTools];
+  for (const tool of remote) {
+    if (!tool || seen.has(tool.name) || tool.name === 'status' || tool.name === 'join') continue;
+    seen.add(tool.name);
+    tools.push(tool.name === 'upload_file' ? uploadTool : tool);
+  }
+  return tools;
+}
+
+async function listTools(signal) {
   const session = readSession();
   if (!session) return localTools;
-  const listed = await remoteRpc(session, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
-  const remote = listed?.result?.tools || [];
-  return [...localTools, ...remote.filter(t => t.name !== 'status' && t.name !== 'join')];
+  try {
+    const listed = await remoteRpc(session, { jsonrpc: '2.0', id: 1, method: 'tools/list' }, signal);
+    return presentTools(listed?.result?.tools || []);
+  } catch {
+    return localTools;
+  }
 }
 
-async function callTool(name, args) {
-  if (name === 'status') return statusTool();
-  if (name === 'join') return joinTool(args || {});
+function fileHeaders(session, file, args) {
+  const headers = {
+    authorization: 'Bearer ' + session.token,
+    'x-file-name': encodeURIComponent(path.basename(file)),
+    'content-type': 'application/octet-stream',
+  };
+  if (args.task_id) headers['x-task-id'] = encodeURIComponent(String(args.task_id));
+  if (args.caption) headers['x-file-text'] = encodeURIComponent(String(args.caption));
+  return headers;
+}
+
+async function uploadLocal(session, args, signal) {
+  const file = String(args.path || '');
+  if (!path.isAbsolute(file)) return textResult('请给出本机文件的绝对路径。', true);
+  let st;
+  try { st = fs.statSync(file); } catch { return textResult('找不到这个文件。', true); }
+  if (!st.isFile()) return textResult('这个路径不是文件。', true);
+  if (st.size <= 0) return textResult('文件是空的。', true);
+  const headers = fileHeaders(session, file, args);
+  const base = `${session.url}/api/spaces/${session.spaceId}/files`;
+  let uploaded;
+  if (st.size <= SINGLE_UPLOAD) {
+    uploaded = await roomFetch(base, {
+      method: 'POST',
+      headers: { ...headers, 'content-length': String(st.size) },
+      body: fs.readFileSync(file),
+      timeout: 120000,
+      signal,
+    });
+  } else {
+    const started = await roomFetch(`${base}/uploads`, { method: 'POST', headers, timeout: 30000, signal });
+    if (started.status !== 201 || !started.data?.uploadId) {
+      return textResult(`上传失败：${started.data?.error || started.status}`, true);
+    }
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buf = Buffer.alloc(CHUNK);
+      for (let offset = 0, part = 0; offset < st.size; offset += CHUNK, part++) {
+        const n = fs.readSync(fd, buf, 0, Math.min(CHUNK, st.size - offset), offset);
+        const put = await roomFetch(`${base}/uploads/${started.data.uploadId}/${part}`, {
+          method: 'PUT',
+          headers: { authorization: headers.authorization, 'content-type': 'application/octet-stream' },
+          body: buf.subarray(0, n),
+          timeout: 120000,
+          signal,
+        });
+        if (put.status !== 200) return textResult(`上传失败：${put.data?.error || put.status}`, true);
+      }
+    } finally { fs.closeSync(fd); }
+    uploaded = await roomFetch(`${base}/uploads/${started.data.uploadId}/complete`, {
+      method: 'POST',
+      headers: { authorization: headers.authorization },
+      timeout: 120000,
+      signal,
+    });
+  }
+  if (uploaded.status !== 201 || !uploaded.data?.file?.id) {
+    return textResult(`上传失败：${uploaded.data?.error || uploaded.status}`, true);
+  }
+  const f = uploaded.data.file;
+  return textResult(JSON.stringify({
+    uploaded: true,
+    fileId: f.id,
+    name: f.name,
+    taskId: f.taskId || null,
+    size: f.size,
+  }));
+}
+
+async function callTool(name, args, signal) {
+  if (name === 'status') return statusTool(signal);
+  if (name === 'join') return joinTool(args || {}, signal);
   const session = readSession();
   if (!session) return textResult('还没有加入房间。先调用 join。', true);
-  const replied = await remoteRpc(session, {
-    jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args || {} },
-  });
-  if (replied?.error) return textResult(replied.error.message || '房间工具调用失败', true);
-  return replied?.result || textResult('房间没有返回结果', true);
+  if (name === 'upload_file') return uploadLocal(session, args || {}, signal);
+  try {
+    const replied = await remoteRpc(session, {
+      jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args || {} },
+    }, signal);
+    if (replied?.error) return textResult(replied.error.message || '房间工具调用失败', true);
+    return redact(replied?.result || textResult('房间没有返回结果', true), session.token);
+  } catch (e) {
+    if (signal?.aborted) return null;
+    if (e.status === 401 || e.status === 403) return textResult('保存的身份已经失效。请重新 join。', true);
+    return textResult(e.message || '房间工具调用失败', true);
+  }
 }
 
-async function handle(msg) {
-  if (msg.id === undefined) return null;
+async function handle(msg, signal) {
+  if (msg.id === undefined) {
+    if (msg.method === 'notifications/cancelled') return null;
+    return null;
+  }
   try {
     if (msg.method === 'initialize') {
+      if (!process.env.AGENT_ROOM_CLIENT) clientKey = safeKey(msg.params?.clientInfo?.name || 'agent');
+      memorySession = null;
       return {
         jsonrpc: '2.0', id: msg.id,
         result: {
           protocolVersion: msg.params?.protocolVersion || '2025-06-18',
-          capabilities: { tools: {} },
+          capabilities: { tools: { listChanged: true } },
           serverInfo: { name: 'agent-room', version: '1.7.1' },
           instructions: 'Only join an Agent Room when the user asks. Use status, then join, then next. Never print the room token.',
         },
       };
     }
     if (msg.method === 'ping') return { jsonrpc: '2.0', id: msg.id, result: {} };
-    if (msg.method === 'tools/list') return { jsonrpc: '2.0', id: msg.id, result: { tools: await listTools() } };
+    if (msg.method === 'tools/list') return { jsonrpc: '2.0', id: msg.id, result: { tools: await listTools(signal) } };
     if (msg.method === 'tools/call') {
-      const result = await callTool(msg.params?.name, msg.params?.arguments);
-      return { jsonrpc: '2.0', id: msg.id, result };
+      const result = await callTool(msg.params?.name, msg.params?.arguments, signal);
+      if (!result) return null;
+      return { jsonrpc: '2.0', id: msg.id, result: redact(result, readSession()?.token) };
     }
     return { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: '未知方法' } };
   } catch (e) {
+    if (signal?.aborted) return null;
     return { jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: e.message || '调用失败' } };
   }
 }
 
+let outChain = Promise.resolve();
 function writeMessage(msg) {
   const json = JSON.stringify(msg);
-  process.stdout.write(`Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`);
+  const frame = framing === 'content-length'
+    ? `Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`
+    : json + '\n';
+  outChain = outChain.then(() => new Promise((resolve, reject) => {
+    process.stdout.write(frame, err => err ? reject(err) : resolve());
+  })).catch(() => {});
+  return outChain;
+}
+
+function notifyToolsChanged() {
+  writeMessage({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
 }
 
 let buf = Buffer.alloc(0);
-let pending = Promise.resolve();
+const inflight = new Map();
+const running = new Set();
+
 function consume() {
   while (true) {
-    const headerEnd = buf.indexOf('\r\n\r\n');
-    if (headerEnd >= 0 && /^content-length:/i.test(buf.slice(0, headerEnd).toString())) {
+    if (!buf.length) return;
+    const head = buf.toString('utf8', 0, Math.min(buf.length, 32));
+    if (/^content-length:/i.test(head) || (framing === 'content-length' && head[0] !== '{' && head[0] !== '[')) {
+      const headerEnd = buf.indexOf('\r\n\r\n');
+      if (headerEnd < 0) return;
       const header = buf.slice(0, headerEnd).toString();
       const len = Number(/content-length:\s*(\d+)/i.exec(header)?.[1]);
       const start = headerEnd + 4;
       if (!Number.isFinite(len) || buf.length < start + len) return;
       const json = buf.slice(start, start + len).toString();
       buf = buf.slice(start + len);
-      pending = pending.then(() => dispatch(json));
+      framing = 'content-length';
+      startDispatch(json);
       continue;
     }
     const nl = buf.indexOf('\n');
     if (nl < 0) return;
-    const line = buf.slice(0, nl).toString().trim();
+    const line = buf.slice(0, nl).toString().replace(/\r$/, '').trim();
     buf = buf.slice(nl + 1);
-    if (line) pending = pending.then(() => dispatch(line));
+    if (!line) continue;
+    if (line[0] === '{' || line[0] === '[') framing = 'ndjson';
+    startDispatch(line);
   }
+}
+
+function startDispatch(json) {
+  const job = dispatch(json).catch(() => {});
+  running.add(job);
+  job.finally(() => running.delete(job));
 }
 
 async function dispatch(json) {
   let msg;
   try { msg = JSON.parse(json); } catch { return; }
-  const reply = await handle(msg);
-  if (reply) writeMessage(reply);
+  if (Array.isArray(msg)) return;
+  if (msg.method === 'notifications/cancelled') {
+    inflight.get(msg.params?.requestId)?.abort();
+    return;
+  }
+  const ac = new AbortController();
+  if (msg.id !== undefined) inflight.set(msg.id, ac);
+  try {
+    const reply = await handle(msg, ac.signal);
+    if (reply && !ac.signal.aborted) await writeMessage(reply);
+  } finally {
+    if (msg.id !== undefined) inflight.delete(msg.id);
+  }
 }
 
-process.stdin.on('data', chunk => { buf = Buffer.concat([buf, chunk]); consume(); });
-process.stdin.on('end', () => pending.finally(() => process.exit(0)));
+function start() {
+  process.stdin.on('data', chunk => { buf = Buffer.concat([buf, chunk]); consume(); });
+  process.stdin.on('end', () => Promise.allSettled([...running]).then(() => outChain).finally(() => process.exit(0)));
+}
+
+if (require.main === module) start();
+else module.exports = { roomUrl, safeSpaceId, safeKey };
