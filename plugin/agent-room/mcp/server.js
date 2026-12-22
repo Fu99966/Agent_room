@@ -62,6 +62,7 @@ const joins = new Map();
 let joinTail = Promise.resolve();
 let cachedTools = null;
 let toolsWereIncomplete = false;
+let hostSeesRoomTools = false;
 
 const fallbackRoomTools = [
   'next', 'get_state', 'get_task', 'read_goal_doc', 'update_task', 'write_log', 'send_message',
@@ -610,6 +611,7 @@ async function joinOnce(args, signal) {
     });
     cachedTools = null;
     toolsWereIncomplete = false;
+    hostSeesRoomTools = true;
     notifyToolsChanged();
     return approvedResult(readSession());
   }
@@ -656,6 +658,7 @@ async function listTools(signal) {
   if (!session) {
     cachedTools = null;
     toolsWereIncomplete = false;
+    hostSeesRoomTools = false;
     return localTools;
   }
   try {
@@ -664,11 +667,22 @@ async function listTools(signal) {
     if (toolsWereIncomplete) notifyToolsChanged();
     cachedTools = tools;
     toolsWereIncomplete = false;
+    hostSeesRoomTools = true;
     return tools;
   } catch {
     toolsWereIncomplete = true;
+    hostSeesRoomTools = true;
     return cachedTools || presentTools(fallbackRoomTools);
   }
+}
+
+function announceToolsIfChanged() {
+  // Codex sends the thread id on a later tool call, after the host already
+  // cached the startup list. Tell the host to list tools again.
+  const hasRoomTools = !!readSession();
+  if (hasRoomTools === hostSeesRoomTools) return;
+  hostSeesRoomTools = hasRoomTools;
+  notifyToolsChanged();
 }
 
 function fileHeaders(session, file, args) {
@@ -785,6 +799,7 @@ async function handle(msg, signal) {
       adoptIdentity();
       const result = await callTool(msg.params?.name, msg.params?.arguments, signal);
       if (!result) return null;
+      announceToolsIfChanged();
       return { jsonrpc: '2.0', id: msg.id, result: redact(result, readSession()?.token) };
     }
     return { jsonrpc: '2.0', id: msg.id, error: { code: -32601, message: '未知方法' } };
