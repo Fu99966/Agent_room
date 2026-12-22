@@ -22,7 +22,7 @@ const localTools = [
   },
   {
     name: 'join',
-    description: 'Knock on an Agent Room and wait for the owner to approve. Saves the token on this computer. Call this only when the user asked you to join.',
+    description: 'Knock on an Agent Room and wait for the owner to approve. Saves the token on this computer when this process has a stable identity. Call this only when the user asked you to join.',
     inputSchema: {
       type: 'object',
       required: ['url'],
@@ -55,6 +55,7 @@ let clientKey = '';
 let persistSession = false;
 let heldLock = '';
 let memorySession = null;
+let callSessionKey = '';
 const LOCK_GRACE_MS = 1000;
 let framing = 'ndjson';
 const joins = new Map();
@@ -88,7 +89,7 @@ function hostSessionKey() {
     const id = String(value || '').trim();
     if (id) return safeKey(prefix + '-' + id);
   }
-  return '';
+  return callSessionKey;
 }
 
 function lockPath(key) {
@@ -116,7 +117,7 @@ function lockFresh(file) {
 }
 
 function restoreLock(tomb, file) {
-  try { fs.renameSync(tomb, file); return; } catch { }
+  // link fails if another process already created a newer lock. Never replace it.
   try {
     fs.linkSync(tomb, file);
     fs.unlinkSync(tomb);
@@ -165,19 +166,45 @@ function tryLock(key) {
   return false;
 }
 
-function bindClient() {
+function noteCallIdentity(params) {
+  if (String(process.env.AGENT_ROOM_CLIENT || '').trim()) return;
+  const meta = params && typeof params === 'object' ? params._meta : null;
+  if (!meta || typeof meta !== 'object') return;
+  const id = String(meta.threadId || meta.sessionId || '').trim();
+  if (id) callSessionKey = safeKey('codex-' + id);
+}
+
+function adoptIdentity() {
+  const key = hostSessionKey();
+  if (!key) {
+    if (!persistSession) clientKey = 'mem-' + process.pid;
+    return;
+  }
+  if (persistSession && clientKey === key) return;
+  if (clientKey && clientKey !== key && !String(clientKey).startsWith('mem-')) {
+    releaseClientLock();
+    memorySession = null;
+    persistSession = false;
+  }
+  if (tryLock(key)) {
+    const pending = memorySession;
+    clientKey = key;
+    persistSession = true;
+    if (pending) saveSession(pending);
+    return;
+  }
+  // Another live process holds this identity. Stay in memory and try again later.
+  if (!persistSession) clientKey = 'mem-' + process.pid;
+}
+
+function bindClient(params) {
   releaseClientLock();
   memorySession = null;
   persistSession = false;
-  const key = hostSessionKey();
-  if (key && tryLock(key)) {
-    clientKey = key;
-    persistSession = true;
-    return;
-  }
-  // No stable id, or another live process already holds it. Stay in memory so a
-  // restart cannot load a different agent's saved token.
-  clientKey = 'mem-' + process.pid;
+  callSessionKey = '';
+  noteCallIdentity(params);
+  clientKey = '';
+  adoptIdentity();
 }
 
 function safeSpaceId(value) {
@@ -189,6 +216,7 @@ function sessionFile() {
 }
 
 function readSession() {
+  if (!persistSession) adoptIdentity();
   if (memorySession) return memorySession;
   if (!persistSession) return null;
   try {
@@ -268,7 +296,9 @@ function approvedResult(session) {
     role: session.role,
     spaceId: session.spaceId,
     url: session.url,
-    next: '已加入。接着调用 next 领取任务。令牌已保存在本机，不要把它读出来。',
+    next: persistSession
+      ? '已加入。接着调用 next 领取任务。令牌已保存在本机，不要把它读出来。'
+      : '已加入。接着调用 next 领取任务。令牌只留在当前进程里，重启后需要重新 join。不要把它读出来。',
   }));
 }
 
@@ -733,7 +763,7 @@ async function handle(msg, signal) {
   }
   try {
     if (msg.method === 'initialize') {
-      bindClient();
+      bindClient(msg.params);
       return {
         jsonrpc: '2.0', id: msg.id,
         result: {
@@ -745,8 +775,14 @@ async function handle(msg, signal) {
       };
     }
     if (msg.method === 'ping') return { jsonrpc: '2.0', id: msg.id, result: {} };
-    if (msg.method === 'tools/list') return { jsonrpc: '2.0', id: msg.id, result: { tools: await listTools(signal) } };
+    if (msg.method === 'tools/list') {
+      noteCallIdentity(msg.params);
+      adoptIdentity();
+      return { jsonrpc: '2.0', id: msg.id, result: { tools: await listTools(signal) } };
+    }
     if (msg.method === 'tools/call') {
+      noteCallIdentity(msg.params);
+      adoptIdentity();
       const result = await callTool(msg.params?.name, msg.params?.arguments, signal);
       if (!result) return null;
       return { jsonrpc: '2.0', id: msg.id, result: redact(result, readSession()?.token) };

@@ -465,7 +465,10 @@ async function waitKnock(spaceId, admin, name) {
     assert.equal((await fetch(`${B}/api/spaces/${spaceId}/knocks/${twinTicket}/approve`, {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
     })).status, 200);
-    assert.ok((await twinJoin).result.content[0].text.includes('approved'));
+    const twinJoined = await twinJoin;
+    assert.ok(twinJoined.result.content[0].text.includes('approved'));
+    assert.ok(twinJoined.result.content[0].text.includes('当前进程'), twinJoined.result.content[0].text);
+    assert.ok(!twinJoined.result.content[0].text.includes('已保存在本机'), twinJoined.result.content[0].text);
     const twinB = startMcp();
     children.push(twinB);
     const twinBCall = rpcClient(twinB);
@@ -505,6 +508,58 @@ async function waitKnock(spaceId, admin, name) {
     await pinnedAgainCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'other-name', version: '0' } });
     const pinnedAgainStatus = await pinnedAgainCall('tools/call', { name: 'status', arguments: {} });
     assert.ok(pinnedAgainStatus.result.content[0].text.includes('"joined":true'), pinnedAgainStatus.result.content[0].text);
+
+    const holder = startMcp({ AGENT_ROOM_CLIENT: 'overlap-agent' });
+    children.push(holder);
+    const holderCall = rpcClient(holder);
+    await holderCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'overlap', version: '0' } });
+    const holderJoin = holderCall('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-重叠', model: 'grok', tool: 'Cursor' } });
+    const holderTicket = await waitKnock(spaceId, admin, 'Grok-重叠');
+    assert.ok(holderTicket, '锁冲突测试应先加入');
+    assert.equal((await fetch(`${B}/api/spaces/${spaceId}/knocks/${holderTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
+    })).status, 200);
+    assert.ok((await holderJoin).result.content[0].text.includes('已保存在本机'));
+    const waiter = startMcp({ AGENT_ROOM_CLIENT: 'overlap-agent' });
+    children.push(waiter);
+    const waiterCall = rpcClient(waiter);
+    await waiterCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'overlap', version: '0' } });
+    const waiterBefore = await waiterCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(waiterBefore.result.content[0].text.includes('还没有加入'), waiterBefore.result.content[0].text);
+    holder.kill();
+    await new Promise(resolve => setTimeout(resolve, 150));
+    const waiterAfter = await waiterCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(waiterAfter.result.content[0].text.includes('"joined":true'), waiterAfter.result.content[0].text);
+
+    const codex = startMcp();
+    children.push(codex);
+    const codexCall = rpcClient(codex);
+    await codexCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'codex', version: '0' } });
+    const codexJoin = codexCall('tools/call', {
+      name: 'join',
+      arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-Codex', model: 'gpt', tool: 'Codex' },
+      _meta: { threadId: 'thread-keep' },
+    });
+    const codexTicket = await waitKnock(spaceId, admin, 'Grok-Codex');
+    assert.ok(codexTicket, 'Codex 线程身份测试应先加入');
+    assert.equal((await fetch(`${B}/api/spaces/${spaceId}/knocks/${codexTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
+    })).status, 200);
+    const codexJoined = await codexJoin;
+    assert.ok(codexJoined.result.content[0].text.includes('已保存在本机'), codexJoined.result.content[0].text);
+    assert.ok(fs.existsSync(sessionPathFor('codex-thread-keep')));
+    codex.kill();
+    await new Promise(resolve => setTimeout(resolve, 150));
+    const codexAgain = startMcp();
+    children.push(codexAgain);
+    const codexAgainCall = rpcClient(codexAgain);
+    await codexAgainCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'codex', version: '0' } });
+    const codexAgainStatus = await codexAgainCall('tools/call', {
+      name: 'status',
+      arguments: {},
+      _meta: { threadId: 'thread-keep' },
+    });
+    assert.ok(codexAgainStatus.result.content[0].text.includes('"joined":true'), codexAgainStatus.result.content[0].text);
 
     const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-empty-'));
     fs.mkdirSync(path.join(emptyHome, 'sessions'), { recursive: true });

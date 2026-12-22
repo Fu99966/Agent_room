@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 30 files · ~38,053 words
+- 30 files · ~38,477 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 2, .command 1)
 
 ## Summary
-- 466 nodes · 859 edges · 21 communities (13 shown, 8 thin omitted)
+- 468 nodes · 869 edges · 21 communities (13 shown, 8 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c814e214`
+- Built from commit: `a91dc2c9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -101,7 +101,7 @@ Nodes (25): jobs, test, node, os, name, on, pull_request, push (+17 more)
 
 ### Community 16 - "mcp/server.js"
 Cohesion: 0.07
-Nodes (66): approvedResult(), bindClient(), blockedUpload(), buf, callTool(), consume(), dispatch(), dropJoinWaiter() (+58 more)
+Nodes (68): adoptIdentity(), approvedResult(), bindClient(), blockedUpload(), buf, callTool(), consume(), dispatch() (+60 more)
 
 ### Community 17 - "Agent Room"
 Cohesion: 0.40
@@ -120,7 +120,7 @@ Nodes (4): Agent Room, Join, Safety, Work
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `agentCard()` connect `lobby.js` to `package.json`?**
-  _High betweenness centrality (0.064) - this node is a cross-community bridge._
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **What connects `node` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `server.js` be split into smaller, more focused modules?**
