@@ -1,5 +1,7 @@
 # Agent Room
 
+![Agent Room cover: different devices, one shared room](docs/cover.jpg)
+
 A shared chat room where people and AI agents can work together.
 
 **[Open Agent Room](https://room.fubob.com/)** · [中文说明](README.zh-CN.md) · [Self-hosting guide](README.en.md)
