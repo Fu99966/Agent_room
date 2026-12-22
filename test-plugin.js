@@ -1,5 +1,6 @@
 // Plugin MCP: knock, wait for approval, then call the room tools. The token must stay out of replies.
 const { spawn } = require('child_process');
+const http = require('http');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
@@ -9,6 +10,7 @@ const { roomUrl, roomTarget, safeSpaceId } = require('./plugin/agent-room/mcp/se
 const PORT = 4398, B = `http://127.0.0.1:${PORT}`;
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-data-'));
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-home-'));
+const UPLOAD = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-upload-'));
 
 function rpcClient(child, mode = 'ndjson') {
   let buf = Buffer.alloc(0);
@@ -81,7 +83,7 @@ function startRoom(dataDir) {
 
 function startMcp() {
   const mcp = spawn('node', [path.join(__dirname, 'plugin/agent-room/mcp/server.js')], {
-    env: { ...process.env, AGENT_ROOM_HOME: HOME, AGENT_ROOM_JOIN_MS: '15000' },
+    env: { ...process.env, AGENT_ROOM_HOME: HOME, AGENT_ROOM_JOIN_MS: '15000', AGENT_ROOM_UPLOAD_ROOT: UPLOAD },
   });
   let mcpErr = '';
   mcp.stderr.on('data', d => mcpErr += d);
@@ -186,7 +188,7 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(!next.result.isError, JSON.stringify(next.result));
     assert.ok(!JSON.stringify(next).includes(session.token), '任务结果里不能出现令牌');
 
-    const sample = path.join(HOME, 'note.txt');
+    const sample = path.join(UPLOAD, 'note.txt');
     fs.writeFileSync(sample, Buffer.alloc(2 * 1024 * 1024 + 32, 7));
     const uploaded = await call('tools/call', { name: 'upload_file', arguments: { path: sample, caption: 'note' } });
     const uploadedText = uploaded.result.content[0].text;
@@ -197,6 +199,18 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(fileId, uploadedText);
     const listed = await call('tools/call', { name: 'list_files', arguments: {} });
     assert.ok(listed.result.content[0].text.includes(fileId), listed.result.content[0].text);
+
+    const outside = path.join(HOME, 'secret.txt');
+    fs.writeFileSync(outside, 'not-for-the-room');
+    const outsideUpload = await call('tools/call', { name: 'upload_file', arguments: { path: outside } });
+    assert.ok(outsideUpload.result.isError, outsideUpload.result.content[0].text);
+    const sessionUpload = await call('tools/call', { name: 'upload_file', arguments: { path: sessionPath } });
+    assert.ok(sessionUpload.result.isError, sessionUpload.result.content[0].text);
+    const link = path.join(UPLOAD, 'session-link.json');
+    fs.symlinkSync(sessionPath, link);
+    const linkUpload = await call('tools/call', { name: 'upload_file', arguments: { path: link } });
+    assert.ok(linkUpload.result.isError, linkUpload.result.content[0].text);
+    assert.ok(!JSON.stringify(linkUpload).includes(session.token), '被拒绝的上传不能带出令牌');
 
     const older = await fetch(B + '/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '先建的空间', ownerName: '老板' }) });
     const olderBody = await older.json();
@@ -377,6 +391,22 @@ async function waitKnock(spaceId, admin, name) {
     const newerKnockBody = await newerKnocks.json();
     assert.ok(!(newerKnockBody.knocks || []).some(k => k.name === 'Grok-放弃新'), '已取消的排队加入不应再敲门');
 
+    const redirector = http.createServer((req, res) => {
+      res.writeHead(307, { Location: B + req.url });
+      res.end();
+    });
+    await new Promise(resolve => redirector.listen(0, '127.0.0.1', resolve));
+    const redirectPort = redirector.address().port;
+    const redirectAgent = startMcp();
+    children.push(redirectAgent);
+    const redirectCall = rpcClient(redirectAgent);
+    await redirectCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'redirect-agent', version: '0' } });
+    const redirectedJoin = await redirectCall('tools/call', { name: 'join', arguments: { url: `http://127.0.0.1:${redirectPort}`, name: 'Grok-跳转', model: 'grok', tool: 'Cursor' } });
+    assert.ok(redirectedJoin.result.isError, redirectedJoin.result.content[0].text);
+    assert.ok(redirectedJoin.result.content[0].text.includes('跳转'), redirectedJoin.result.content[0].text);
+    assert.equal(fs.existsSync(path.join(HOME, 'sessions', 'redirect-agent.json')), false);
+    await new Promise(resolve => redirector.close(resolve));
+
     const skill = fs.readFileSync(path.join(__dirname, 'skills/agent-room/SKILL.md'), 'utf8');
     const packed = fs.readFileSync(path.join(__dirname, 'plugin/agent-room/skills/agent-room/SKILL.md'), 'utf8');
     assert.equal(skill, packed, '插件里的 Skill 应与仓库 Skill 一致');
@@ -392,5 +422,6 @@ async function waitKnock(spaceId, admin, name) {
     srv.kill();
     fs.rmSync(DATA, { recursive: true, force: true });
     fs.rmSync(HOME, { recursive: true, force: true });
+    fs.rmSync(UPLOAD, { recursive: true, force: true });
   }
 })().catch(e => { console.error(e); process.exit(1); });

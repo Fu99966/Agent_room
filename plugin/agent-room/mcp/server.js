@@ -38,12 +38,12 @@ const localTools = [
 
 const uploadTool = {
   name: 'upload_file',
-  description: 'Upload a local file to the room. Give the absolute path. The room token stays on this computer.',
+  description: 'Upload a local file to the room. The path must be inside the working directory, or inside AGENT_ROOM_UPLOAD_ROOT when that is set. The room token stays on this computer.',
   inputSchema: {
     type: 'object',
     required: ['path'],
     properties: {
-      path: { type: 'string', description: 'Absolute path of the local file' },
+      path: { type: 'string', description: 'Absolute path of a file inside the allowed upload directory' },
       task_id: { type: 'string' },
       caption: { type: 'string', description: 'One line about what the file shows' },
     },
@@ -190,12 +190,56 @@ function withTimeout(ms, parent) {
   return ctrl.signal;
 }
 
+function redirected(status) {
+  return status >= 300 && status < 400;
+}
+
 async function roomFetch(url, opt = {}) {
   const { timeout, signal, ...rest } = opt;
-  const r = await fetch(url, { ...rest, signal: withTimeout(timeout || 60000, signal) });
+  const r = await fetch(url, { ...rest, redirect: 'manual', signal: withTimeout(timeout || 60000, signal) });
+  if (redirected(r.status)) {
+    return { status: r.status, data: { error: '房间地址发生了跳转，已停止，避免把身份发到别的地址。' } };
+  }
   const raw = await r.text();
   let data; try { data = JSON.parse(raw); } catch { data = raw; }
   return { status: r.status, data };
+}
+
+function insideDir(root, file) {
+  const rel = path.relative(root, file);
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+}
+
+function realOrResolved(target) {
+  try { return fs.realpathSync(target); } catch { return path.resolve(target); }
+}
+
+function uploadRoot() {
+  const raw = process.env.AGENT_ROOM_UPLOAD_ROOT || process.cwd();
+  return fs.realpathSync(raw);
+}
+
+function blockedUpload(file) {
+  const blocked = [
+    HOME,
+    path.join(os.homedir(), '.agent-room'),
+    path.join(os.homedir(), '.ssh'),
+    path.join(os.homedir(), '.gnupg'),
+    path.join(os.homedir(), '.aws'),
+  ];
+  return blocked.some(dir => insideDir(realOrResolved(dir), file));
+}
+
+function resolveUpload(file) {
+  if (!path.isAbsolute(file)) return { error: '请给出本机文件的绝对路径。' };
+  let root;
+  try { root = uploadRoot(); } catch { return { error: '找不到允许上传的目录。' }; }
+  let resolved;
+  try { resolved = fs.realpathSync(file); } catch { return { error: '找不到这个文件。' }; }
+  if (!insideDir(root, resolved) || blockedUpload(resolved)) {
+    return { error: '只能上传工作目录里的文件，不能上传会话或密钥文件。' };
+  }
+  return { file: resolved };
 }
 
 async function statusTool(signal) {
@@ -380,8 +424,14 @@ async function remoteRpc(session, message, signal) {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + session.token },
     body: JSON.stringify(message),
+    redirect: 'manual',
     signal: withTimeout(70000, signal),
   });
+  if (redirected(r.status)) {
+    const err = new Error('房间地址发生了跳转，已停止，避免把身份发到别的地址。');
+    err.status = r.status;
+    throw err;
+  }
   const raw = await r.text();
   if (r.status === 202 || !raw) return null;
   let data; try { data = JSON.parse(raw); } catch { data = { error: raw }; }
@@ -436,8 +486,9 @@ function fileHeaders(session, file, args) {
 }
 
 async function uploadLocal(session, args, signal) {
-  const file = String(args.path || '');
-  if (!path.isAbsolute(file)) return textResult('请给出本机文件的绝对路径。', true);
+  const picked = resolveUpload(String(args.path || ''));
+  if (picked.error) return textResult(picked.error, true);
+  const file = picked.file;
   let st;
   try { st = fs.statSync(file); } catch { return textResult('找不到这个文件。', true); }
   if (!st.isFile()) return textResult('这个路径不是文件。', true);
