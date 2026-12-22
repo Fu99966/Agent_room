@@ -611,7 +611,6 @@ async function joinOnce(args, signal) {
     });
     cachedTools = null;
     toolsWereIncomplete = false;
-    hostSeesRoomTools = true;
     notifyToolsChanged();
     return approvedResult(readSession());
   }
@@ -658,7 +657,6 @@ async function listTools(signal) {
   if (!session) {
     cachedTools = null;
     toolsWereIncomplete = false;
-    hostSeesRoomTools = false;
     return localTools;
   }
   try {
@@ -667,21 +665,25 @@ async function listTools(signal) {
     if (toolsWereIncomplete) notifyToolsChanged();
     cachedTools = tools;
     toolsWereIncomplete = false;
-    hostSeesRoomTools = true;
     return tools;
   } catch {
     toolsWereIncomplete = true;
-    hostSeesRoomTools = true;
     return cachedTools || presentTools(fallbackRoomTools);
   }
 }
 
+function listedRoomTools(tools) {
+  return Array.isArray(tools) && tools.some(tool => tool && tool.name !== 'status' && tool.name !== 'join');
+}
+
 function announceToolsIfChanged() {
   // Codex sends the thread id on a later tool call, after the host already
-  // cached the startup list. Tell the host to list tools again.
-  const hasRoomTools = !!readSession();
+  // cached the startup list. Use the session this call already loaded.
+  // Retrying the lock here can announce room tools while status still says
+  // the agent has not joined. Mark the list as seen only after tools/list
+  // is actually written, so a cancelled list still asks the host to refresh.
+  const hasRoomTools = !!memorySession;
   if (hasRoomTools === hostSeesRoomTools) return;
-  hostSeesRoomTools = hasRoomTools;
   notifyToolsChanged();
 }
 
@@ -874,7 +876,10 @@ async function dispatch(json) {
   if (msg.id !== undefined) inflight.set(msg.id, ac);
   try {
     const reply = await handle(msg, ac.signal);
-    if (reply && !ac.signal.aborted) await writeMessage(reply);
+    if (reply && !ac.signal.aborted) {
+      await writeMessage(reply);
+      if (msg.method === 'tools/list') hostSeesRoomTools = listedRoomTools(reply.result?.tools);
+    }
   } finally {
     if (msg.id !== undefined) inflight.delete(msg.id);
   }

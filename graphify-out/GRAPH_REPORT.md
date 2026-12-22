@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 30 files · ~38,587 words
+- 30 files · ~38,861 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 2, .command 1)
 
 ## Summary
-- 469 nodes · 873 edges · 21 communities (13 shown, 8 thin omitted)
+- 470 nodes · 874 edges · 21 communities (13 shown, 8 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ff8a6cdb`
+- Built from commit: `c6a1e459`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -46,7 +46,7 @@
 7. `openDetail()` - 11 edges
 8. `renderMsgs()` - 11 edges
 9. `log()` - 11 edges
-10. `readSession()` - 10 edges
+10. `handle()` - 10 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `saveState()` --indirect_call--> `token()`  [INFERRED]
@@ -101,7 +101,7 @@ Nodes (25): jobs, test, node, os, name, on, pull_request, push (+17 more)
 
 ### Community 16 - "mcp/server.js"
 Cohesion: 0.07
-Nodes (69): adoptIdentity(), announceToolsIfChanged(), approvedResult(), bindClient(), blockedUpload(), buf, callTool(), consume() (+61 more)
+Nodes (70): adoptIdentity(), announceToolsIfChanged(), approvedResult(), bindClient(), blockedUpload(), buf, callTool(), consume() (+62 more)
 
 ### Community 17 - "Agent Room"
 Cohesion: 0.40

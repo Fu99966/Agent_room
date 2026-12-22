@@ -526,10 +526,15 @@ async function waitKnock(spaceId, admin, name) {
     await waiterCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'overlap', version: '0' } });
     const waiterBefore = await waiterCall('tools/call', { name: 'status', arguments: {} });
     assert.ok(waiterBefore.result.content[0].text.includes('还没有加入'), waiterBefore.result.content[0].text);
+    assert.equal(waiterCall.notes.some(n => n.method === 'notifications/tools/list_changed'), false, '锁还被占用时，未加入的 status 不应通知工具已更新');
     holder.kill();
     await new Promise(resolve => setTimeout(resolve, 150));
     const waiterAfter = await waiterCall('tools/call', { name: 'status', arguments: {} });
     assert.ok(waiterAfter.result.content[0].text.includes('"joined":true'), waiterAfter.result.content[0].text);
+    for (let i = 0; i < 20 && !waiterCall.notes.some(n => n.method === 'notifications/tools/list_changed'); i++) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+    assert.ok(waiterCall.notes.some(n => n.method === 'notifications/tools/list_changed'), '锁释放后恢复会话应通知工具列表已更新');
 
     const codex = startMcp();
     children.push(codex);
@@ -568,6 +573,42 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(codexAgainCall.notes.some(n => n.method === 'notifications/tools/list_changed'), 'Codex 重启后恢复会话应通知工具列表已更新');
     const codexRestoredTools = (await codexAgainCall('tools/list')).result.tools.map(t => t.name);
     assert.ok(codexRestoredTools.includes('next'), codexRestoredTools.join(','));
+
+    const hanging = [];
+    const hang = http.createServer((req, res) => {
+      if (String(req.url || '').includes('/brief')) {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end('{}');
+        return;
+      }
+      hanging.push(res);
+    });
+    await new Promise(resolve => hang.listen(0, '127.0.0.1', resolve));
+    const hangPort = hang.address().port;
+    fs.writeFileSync(sessionPathFor('cancel-list'), JSON.stringify({
+      url: `http://127.0.0.1:${hangPort}`, spaceId, token: 'cancel-list-token', name: 'Grok-取消列表', role: 'employee',
+    }));
+    const cancelList = startMcp({ AGENT_ROOM_CLIENT: 'cancel-list' });
+    children.push(cancelList);
+    const cancelListCall = rpcClient(cancelList);
+    await cancelListCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'cancel-list', version: '0' } });
+    const pendingList = cancelListCall.begin('tools/list');
+    for (let i = 0; i < 40 && hanging.length === 0; i++) await new Promise(r => setTimeout(r, 25));
+    assert.ok(hanging.length, '取消的工具列表应先打到房间');
+    cancelListCall.cancel(pendingList.id);
+    const cancelledList = await Promise.race([
+      pendingList.promise.then(msg => ({ replied: true, msg })),
+      new Promise(resolve => setTimeout(() => resolve({ replied: false }), 400)),
+    ]);
+    assert.equal(cancelledList.replied, false, '被取消的 tools/list 不应再回复');
+    for (const res of hanging) res.end();
+    const afterCancel = await cancelListCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(afterCancel.result.content[0].text.includes('"joined":true'), afterCancel.result.content[0].text);
+    for (let i = 0; i < 20 && !cancelListCall.notes.some(n => n.method === 'notifications/tools/list_changed'); i++) {
+      await new Promise(r => setTimeout(r, 50));
+    }
+    assert.ok(cancelListCall.notes.some(n => n.method === 'notifications/tools/list_changed'), '取消的工具列表之后仍应通知宿主重新列出工具');
+    await new Promise(resolve => hang.close(resolve));
 
     const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-empty-'));
     fs.mkdirSync(path.join(emptyHome, 'sessions'), { recursive: true });
