@@ -156,9 +156,9 @@
     "semantic_hash": ""
   },
   "plugin/agent-room/mcp/server.js": {
-    "mtime": 1797920602.7309422,
-    "seen": 1797920681.8130581,
-    "ast_hash": "796f9215e1eb161629014561c9502d3f",
+    "mtime": 1797920860.786371,
+    "seen": 1797920925.5533826,
+    "ast_hash": "f16940ec0051dcd6286d8ea095f73b9e",
     "semantic_hash": ""
   },
   "public/styles.css": {

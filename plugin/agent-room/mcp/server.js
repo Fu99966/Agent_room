@@ -331,9 +331,22 @@ function resolveUpload(file) {
 
 function fdRealPath(fd) {
   for (const candidate of [`/proc/self/fd/${fd}`, `/dev/fd/${fd}`]) {
-    try { return fs.realpathSync(candidate); } catch { }
+    try {
+      const resolved = fs.realpathSync(candidate);
+      if (resolved !== candidate) return resolved;
+    } catch { }
   }
   return '';
+}
+
+function sameOpenedFile(file, st) {
+  let resolved;
+  try { resolved = fs.realpathSync(file); } catch { return ''; }
+  try {
+    const info = fs.statSync(resolved);
+    if (info.ino !== st.ino || info.dev !== st.dev) return '';
+  } catch { return ''; }
+  return resolved;
 }
 
 function openUpload(file) {
@@ -352,8 +365,8 @@ function openUpload(file) {
   try { st = fs.fstatSync(fd); } catch { return fail('找不到这个文件。'); }
   if (!st.isFile()) return fail('这个路径不是文件。');
   if (st.size <= 0) return fail('文件是空的。');
-  const actual = fdRealPath(fd) || picked.file;
-  if (!insideDir(root, actual) || blockedUpload(actual)) {
+  const actual = sameOpenedFile(fdRealPath(fd) || picked.file, st) || sameOpenedFile(picked.file, st);
+  if (!actual || !insideDir(root, actual) || blockedUpload(actual)) {
     return fail('只能上传工作目录里的文件，不能上传会话或密钥文件。');
   }
   try {
