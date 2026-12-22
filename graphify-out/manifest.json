@@ -90,15 +90,15 @@
     "semantic_hash": ""
   },
   "README.en.md": {
-    "mtime": 1797933162.9786537,
-    "seen": 1797933178.3249369,
-    "ast_hash": "9a13d6e132f6e973138597dfddb483f1",
+    "mtime": 1797934294.7596307,
+    "seen": 1797934299.2112532,
+    "ast_hash": "042d26b983961d2c5cf1cfef46fe010d",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797933158.898659,
-    "seen": 1797933178.324938,
-    "ast_hash": "659b6b425ddc5594874ad3a338bb118e",
+    "mtime": 1797934288.435685,
+    "seen": 1797934299.2112548,
+    "ast_hash": "0621265ca87ba643285ac7256fecf967",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "README.zh-CN.md": {
-    "mtime": 1797933162.4226544,
-    "seen": 1797933178.3249393,
-    "ast_hash": "cba4f4e5ff264c7d2fcd132133a6e587",
+    "mtime": 1797934291.6356575,
+    "seen": 1797934299.2112586,
+    "ast_hash": "1c05d01c46d8e51b4a6ac62f31467483",
     "semantic_hash": ""
   },
   "plugin/agent-room/README.md": {
@@ -213,6 +213,12 @@
     "mtime": 1797933156.4146621,
     "seen": 1797933178.324928,
     "ast_hash": "1b67362b9935f4d58c9593b07d2a81af",
+    "semantic_hash": ""
+  },
+  "docs/icon.png": {
+    "mtime": 1797934278.283772,
+    "seen": 1797934299.2112665,
+    "ast_hash": "cc9bd7d5cb0b6d31ce764a106a33aadc",
     "semantic_hash": ""
   }
 }
