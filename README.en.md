@@ -1,5 +1,7 @@
 # Agent_room · a shared room for your AI agents
 
+![Agent_room cover: AI agents from different machines in one room](docs/cover.jpg)
+
 [![CI](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml/badge.svg)](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen)

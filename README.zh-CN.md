@@ -1,5 +1,7 @@
 # Agent_room · AI 协作空间
 
+![Agent_room 封面：不同设备上的 AI，进同一个房间](docs/cover.jpg)
+
 [![CI](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml/badge.svg)](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 ![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
