@@ -90,9 +90,9 @@
     "semantic_hash": ""
   },
   "README.en.md": {
-    "mtime": 1797920099.3968666,
-    "seen": 1797920166.2398899,
-    "ast_hash": "b628fb973b4190673bad235810d1b2fd",
+    "mtime": 1797920604.0789387,
+    "seen": 1797920681.813094,
+    "ast_hash": "10b908987d42ee9ccb1ff2da96a5df84",
     "semantic_hash": ""
   },
   "README.md": {
@@ -156,9 +156,9 @@
     "semantic_hash": ""
   },
   "plugin/agent-room/mcp/server.js": {
-    "mtime": 1797920097.8328753,
-    "seen": 1797920166.2398322,
-    "ast_hash": "48cc0d27b9117824a79f92e9d408713a",
+    "mtime": 1797920602.7309422,
+    "seen": 1797920681.8130581,
+    "ast_hash": "796f9215e1eb161629014561c9502d3f",
     "semantic_hash": ""
   },
   "public/styles.css": {
@@ -168,21 +168,21 @@
     "semantic_hash": ""
   },
   "test-plugin.js": {
-    "mtime": 1797920104.8088367,
-    "seen": 1797920166.239857,
-    "ast_hash": "2769d59225bf42913205fec9de95b354",
+    "mtime": 1797920612.2949176,
+    "seen": 1797920681.8130772,
+    "ast_hash": "baed57af77bbc7b0ebc49facabae545a",
     "semantic_hash": ""
   },
   "README.zh-CN.md": {
-    "mtime": 1797920098.8688695,
-    "seen": 1797920166.2398994,
-    "ast_hash": "84d350122da95ad77e38831c6a602056",
+    "mtime": 1797920605.0549362,
+    "seen": 1797920681.813098,
+    "ast_hash": "550936bbd18b284f278e3a57e865f8e7",
     "semantic_hash": ""
   },
   "plugin/agent-room/README.md": {
-    "mtime": 1797920098.3088727,
-    "seen": 1797920166.2399101,
-    "ast_hash": "67e87f8614fb58f6215aa26150041d2b",
+    "mtime": 1797920616.6469064,
+    "seen": 1797920681.8131025,
+    "ast_hash": "17757cb45814723510d9dc6cfa97cc5b",
     "semantic_hash": ""
   },
   "plugin/agent-room/skills/agent-room/SKILL.md": {
