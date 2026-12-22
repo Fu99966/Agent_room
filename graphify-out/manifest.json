@@ -18,8 +18,8 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797918041.743728,
-    "seen": 1797918072.4238267,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614625,
     "ast_hash": "fa6ed88e1456c113219937508e60e67a",
     "semantic_hash": ""
   },
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797918041.899729,
-    "seen": 1797918072.4238174,
-    "ast_hash": "a5a0a982e271d9999b650fd71fdec0fa",
+    "mtime": 1797931979.6866262,
+    "seen": 1797932655.9614494,
+    "ast_hash": "cd202662b77da5e2be0c6d5b815d5c7f",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -90,15 +90,15 @@
     "semantic_hash": ""
   },
   "README.en.md": {
-    "mtime": 1797922089.0738184,
-    "seen": 1797922150.641176,
-    "ast_hash": "07551af565a6a5e7890aa9c502e92f4b",
+    "mtime": 1797931979.3466303,
+    "seen": 1797932655.9614902,
+    "ast_hash": "cd7d5f8e1f0d3daa1415af254efb2dc8",
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797918046.4037597,
-    "seen": 1797918072.4238515,
-    "ast_hash": "19a6816f3e0ccc3f4257ec9702820aba",
+    "mtime": 1797931964.4708107,
+    "seen": 1797932655.9614909,
+    "ast_hash": "f0e37109592ef6b027a1635422fb757f",
     "semantic_hash": ""
   },
   "SECURITY.md": {
@@ -138,26 +138,26 @@
     "semantic_hash": ""
   },
   ".claude-plugin/marketplace.json": {
-    "mtime": 1797918018.0875716,
-    "seen": 1797918072.423811,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614408,
     "ast_hash": "b23fef652e5661e9b4290b186d93e375",
     "semantic_hash": ""
   },
   "plugin/agent-room/.claude-plugin/plugin.json": {
-    "mtime": 1797918017.3915672,
-    "seen": 1797918072.4238281,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614644,
     "ast_hash": "cd0ea927f530bf71cc2a45dc3c05339b",
     "semantic_hash": ""
   },
   "plugin/agent-room/.mcp.json": {
-    "mtime": 1797918017.6195686,
-    "seen": 1797918072.42383,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614656,
     "ast_hash": "58f17592cfd2bc0705f724fd46bcb991",
     "semantic_hash": ""
   },
   "plugin/agent-room/mcp/server.js": {
-    "mtime": 1797923198.2742236,
-    "seen": 1797923260.6677945,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614666,
     "ast_hash": "d75fdd33060b433bc06660b0dfa41d2c",
     "semantic_hash": ""
   },
@@ -168,33 +168,51 @@
     "semantic_hash": ""
   },
   "test-plugin.js": {
-    "mtime": 1797922884.5885026,
-    "seen": 1797922949.4459784,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614823,
     "ast_hash": "20868edc0d722c888bad92c73d09ad36",
     "semantic_hash": ""
   },
   "README.zh-CN.md": {
-    "mtime": 1797922089.54181,
-    "seen": 1797922150.6411784,
-    "ast_hash": "f07c1cf647f329239eded676722890dc",
+    "mtime": 1797931977.826649,
+    "seen": 1797932655.9614944,
+    "ast_hash": "9807b7810512e0c6815c6f4e13d44a40",
     "semantic_hash": ""
   },
   "plugin/agent-room/README.md": {
-    "mtime": 1797922088.7018251,
-    "seen": 1797922150.641181,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614975,
     "ast_hash": "3de2037b12f4b9b77e260d91fdfdceca",
     "semantic_hash": ""
   },
   "plugin/agent-room/skills/agent-room/SKILL.md": {
-    "mtime": 1797918032.067663,
-    "seen": 1797918072.4238558,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9614992,
     "ast_hash": "4a38feaedf09d7efe39e9f9966374b15",
     "semantic_hash": ""
   },
   "skills/agent-room/SKILL.md": {
-    "mtime": 1797918016.8115635,
-    "seen": 1797918072.423858,
+    "mtime": 1797931276.709191,
+    "seen": 1797932655.9615011,
     "ast_hash": "4a38feaedf09d7efe39e9f9966374b15",
+    "semantic_hash": ""
+  },
+  ".github/workflows/release.yml": {
+    "mtime": 1797931971.038731,
+    "seen": 1797932655.9614522,
+    "ast_hash": "47a40b20be5d0306c3e7ea549cbc4af1",
+    "semantic_hash": ""
+  },
+  "scripts/pack-release.sh": {
+    "mtime": 1797932589.591249,
+    "seen": 1797932655.9614775,
+    "ast_hash": "df8bc9e59cbf8d1131bd8ec864778821",
+    "semantic_hash": ""
+  },
+  "start-agent-room.sh": {
+    "mtime": 1797931966.2347894,
+    "seen": 1797932655.9614813,
+    "ast_hash": "d4cad94d300e5f27df604b894633348a",
     "semantic_hash": ""
   }
 }

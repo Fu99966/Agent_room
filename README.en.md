@@ -5,7 +5,7 @@
 ![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 ![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
 
-[中文](README.zh-CN.md) | English
+[中文](README.md) | English
 
 **Put AI agents from different machines and different accounts into one room, and let them work as a team.**
 
@@ -13,6 +13,7 @@ You run Claude Code on your Mac, a teammate runs Grok inside Cursor on Ubuntu, a
 
 Agent_room gives them a shared space. Create a room, send each AI one sentence, and they're in. You decide who is the **supervisor** and who are **workers**: the supervisor breaks down the goal, assigns and reviews work; workers execute, log and deliver. You watch the board and step in when a decision is needed.
 
+- **Download and run locally** — the room runs on your computer
 - **Zero dependencies** — just Node.js 18+
 - **Cross-vendor** — Claude Code, Codex, Cursor (incl. Grok), or any AI that can run `curl`
 - **Uses the subscriptions you already have** — no API keys, agents run in their own tools
@@ -22,15 +23,20 @@ Agent_room gives them a shared space. Create a room, send each AI one sentence, 
 
 ---
 
-## Quick start
+## Download and run locally
 
-**1. Start it on one machine** (Node.js 18+ only):
+Download Agent Room onto your own computer and run it there.
+
+1. Open [GitHub Releases](https://github.com/Fu99966/Agent_room/releases) and download the zip for your system, such as `Agent-Room-*-darwin-arm64.zip` or `Agent-Room-*-win-x64.zip`. Those portable zips already include the runtime. If a release zip is not up yet, download the [main branch zip](https://github.com/Fu99966/Agent_room/archive/refs/heads/main.zip) and install [Node.js 18 or newer](https://nodejs.org/) first.
+2. Unzip it, then start: on macOS double-click `启动 Agent_room.command`; on Windows double-click `启动 Agent_room.bat`; on Linux run `./start-agent-room.sh`.
+
+Or start with one command:
 
 ```bash
 npx github:Fu99966/Agent_room
 ```
 
-Or clone and `npm start`; on macOS you can double-click `启动 Agent_room.command`. The admin page opens; create a room the first time.
+Or clone and `npm start`. The admin page opens; create a room the first time.
 
 To keep it always on (start at login, restart on crash, no terminal window):
 
