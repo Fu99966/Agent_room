@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 30 files · ~35,771 words
+- 30 files · ~36,303 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 2, .command 1)
 
 ## Summary
-- 441 nodes · 802 edges · 21 communities (13 shown, 8 thin omitted)
+- 443 nodes · 805 edges · 21 communities (13 shown, 8 thin omitted)
 - Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 29 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d9eed226`
+- Built from commit: `326d328f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -101,7 +101,7 @@ Nodes (25): jobs, test, node, os, name, on, pull_request, push (+17 more)
 
 ### Community 16 - "mcp/server.js"
 Cohesion: 0.09
-Nodes (45): approvedResult(), buf, callTool(), clientKey, consume(), dispatch(), fallbackRoomTools, fileHeaders() (+37 more)
+Nodes (47): approvedResult(), buf, callTool(), clientKey, consume(), dispatch(), dropJoinWaiter(), fallbackRoomTools (+39 more)
 
 ### Community 17 - "Agent Room"
 Cohesion: 0.40
@@ -113,7 +113,7 @@ Nodes (4): Agent Room, Join, Safety, Work
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 204 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 205 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
