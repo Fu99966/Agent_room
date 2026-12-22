@@ -29,5 +29,7 @@ jobs:
         run: for f in server.js files.js cli.js test.js test-plugin.js plugin/agent-room/mcp/server.js public/*.js; do node --check "$f"; done
       - name: Shell scripts
         run: bash -n public/upload.sh && bash -n share.sh && bash -n start-agent-room.sh && bash -n "启动 Agent_room.command" && bash -n scripts/pack-release.sh
+      - name: Pack source zip
+        run: bash scripts/pack-release.sh source
       - name: End-to-end tests
         run: npm test

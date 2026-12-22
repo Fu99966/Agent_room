@@ -2,7 +2,8 @@
 REM Windows: double-click this file to start Agent Room
 cd /d "%~dp0"
 if exist "runtime\node.exe" (
-  "runtime\node.exe" cli.js %*
+  set "PATH=%~dp0runtime;%PATH%"
+  node cli.js %*
   goto :eof
 )
 where node >nul 2>nul
