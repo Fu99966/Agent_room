@@ -40,18 +40,43 @@ function rpcClient(child, mode = 'ndjson') {
     }
   });
   let nextId = 1;
-  const call = (method, params, timeout = 45000) => new Promise((resolve, reject) => {
-    const id = nextId++;
-    const timer = setTimeout(() => { waiting.delete(id); reject(new Error(method + ' timed out')); }, timeout);
-    waiting.set(id, msg => { clearTimeout(timer); resolve(msg); });
-    const json = JSON.stringify({ jsonrpc: '2.0', id, method, params });
+  const write = obj => {
+    const json = JSON.stringify(obj);
     const frame = mode === 'content-length'
       ? `Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`
       : json + '\n';
     child.stdin.write(frame);
+  };
+  const call = (method, params, timeout = 45000) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    const timer = setTimeout(() => { waiting.delete(id); reject(new Error(method + ' timed out')); }, timeout);
+    waiting.set(id, msg => { clearTimeout(timer); resolve(msg); });
+    write({ jsonrpc: '2.0', id, method, params });
   });
+  call.begin = (method, params, timeout = 45000) => {
+    const id = nextId++;
+    const promise = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { waiting.delete(id); reject(new Error(method + ' timed out')); }, timeout);
+      waiting.set(id, msg => { clearTimeout(timer); resolve(msg); });
+    });
+    write({ jsonrpc: '2.0', id, method, params });
+    return { id, promise };
+  };
+  call.cancel = id => write({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: id } });
   call.notes = notes;
   return call;
+}
+
+function startRoom(dataDir) {
+  const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, AIWS_PORT: String(PORT), AIWS_DATA: dataDir } });
+  let errOut = '';
+  srv.stderr.on('data', d => errOut += d);
+  const ready = new Promise((resolve, reject) => {
+    srv.stdout.once('data', resolve);
+    srv.once('exit', code => reject(new Error(`服务启动失败（code=${code}）：\n${errOut}`)));
+  });
+  srv.ready = ready;
+  return srv;
 }
 
 function startMcp() {
@@ -87,13 +112,8 @@ async function waitKnock(spaceId, admin, name) {
   assert.equal(safeSpaceId('../etc/passwd'), false);
   assert.equal(safeSpaceId('abc123'), true);
 
-  const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, AIWS_PORT: String(PORT), AIWS_DATA: DATA } });
-  let errOut = '';
-  srv.stderr.on('data', d => errOut += d);
-  await new Promise((resolve, reject) => {
-    srv.stdout.once('data', resolve);
-    srv.once('exit', code => reject(new Error(`服务启动失败（code=${code}）：\n${errOut}`)));
-  });
+  let srv = startRoom(DATA);
+  await srv.ready;
 
   const mcp = startMcp();
   const call = rpcClient(mcp);
@@ -182,6 +202,7 @@ async function waitKnock(spaceId, admin, name) {
     const olderBody = await older.json();
     const newer = await fetch(B + '/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '后建的空间', ownerName: '老板' }) });
     assert.equal(newer.status, 201);
+    const newerBody = await newer.json();
     const target = startMcp();
     children.push(target);
     const targetCall = rpcClient(target);
@@ -221,6 +242,81 @@ async function waitKnock(spaceId, admin, name) {
     const staleStatus = await staleCall('tools/call', { name: 'status', arguments: {} });
     assert.ok(staleStatus.result.isError, staleStatus.result.content[0].text);
     fs.rmSync(staleHome, { recursive: true, force: true });
+
+    const cancelAgent = startMcp();
+    children.push(cancelAgent);
+    const cancelCall = rpcClient(cancelAgent);
+    await cancelCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'cancel-agent', version: '0' } });
+    const cancelJoin = cancelCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-取消', model: 'grok', tool: 'Cursor' } });
+    const keepJoin = cancelCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-取消', model: 'grok', tool: 'Cursor' } });
+    const cancelTicket = await waitKnock(spaceId, admin, 'Grok-取消');
+    assert.ok(cancelTicket, '取消测试应先敲到门');
+    cancelCall.cancel(cancelJoin.id);
+    const cancelApproved = await fetch(`${B}/api/spaces/${spaceId}/knocks/${cancelTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
+    });
+    assert.equal(cancelApproved.status, 200);
+    const kept = await keepJoin.promise;
+    assert.ok(kept.result.content[0].text.includes('approved'), kept.result.content[0].text);
+    cancelJoin.promise.catch(() => {});
+    const cancelOutcome = await Promise.race([
+      cancelJoin.promise.then(msg => ({ replied: true, msg })),
+      new Promise(resolve => setTimeout(() => resolve({ replied: false }), 400)),
+    ]);
+    assert.equal(cancelOutcome.replied, false, '被取消的 join 不应再回复');
+
+    const dual = startMcp();
+    children.push(dual);
+    const dualCall = rpcClient(dual);
+    await dualCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'dual-agent', version: '0' } });
+    const joinOlder = dualCall('tools/call', { name: 'join', arguments: { url: `${B}/s/${olderBody.spaceId}`, name: 'Grok-旧空间', model: 'grok', tool: 'Cursor' } });
+    const joinNewer = dualCall('tools/call', { name: 'join', arguments: { url: `${B}/s/${newerBody.spaceId}`, name: 'Grok-新空间', model: 'grok', tool: 'Cursor' } });
+    const olderTicket = await waitKnock(olderBody.spaceId, olderBody.token, 'Grok-旧空间');
+    assert.ok(olderTicket, '并发加入应敲到第一个空间');
+    const olderApproved = await fetch(`${B}/api/spaces/${olderBody.spaceId}/knocks/${olderTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + olderBody.token }, body: JSON.stringify({ role: 'employee' }),
+    });
+    assert.equal(olderApproved.status, 200);
+    const olderJoined = await joinOlder;
+    assert.ok(olderJoined.result.content[0].text.includes(olderBody.spaceId), olderJoined.result.content[0].text);
+    const newerTicket = await waitKnock(newerBody.spaceId, newerBody.token, 'Grok-新空间');
+    assert.ok(newerTicket, '后一次加入应敲到它自己的空间');
+    const newerApproved = await fetch(`${B}/api/spaces/${newerBody.spaceId}/knocks/${newerTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + newerBody.token }, body: JSON.stringify({ role: 'employee' }),
+    });
+    assert.equal(newerApproved.status, 200);
+    const newerJoined = await joinNewer;
+    assert.ok(newerJoined.result.content[0].text.includes(newerBody.spaceId), newerJoined.result.content[0].text);
+    assert.ok(!newerJoined.result.content[0].text.includes(olderBody.spaceId), newerJoined.result.content[0].text);
+
+    const missing = startMcp();
+    children.push(missing);
+    const missingCall = rpcClient(missing);
+    await missingCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'missing-agent', version: '0' } });
+    const firstJoin = missingCall('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-丢票', model: 'grok', tool: 'Cursor' } });
+    const firstTicket = await waitKnock(spaceId, admin, 'Grok-丢票');
+    assert.ok(firstTicket, '丢失取件码测试应先加入原空间');
+    const firstApproved = await fetch(`${B}/api/spaces/${spaceId}/knocks/${firstTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
+    });
+    assert.equal(firstApproved.status, 200);
+    const firstJoined = await firstJoin;
+    assert.ok(firstJoined.result.content[0].text.includes(spaceId), firstJoined.result.content[0].text);
+
+    const lostJoin = missingCall.begin('tools/call', { name: 'join', arguments: { url: `${B}/s/${newerBody.spaceId}`, name: 'Grok-丢票', model: 'grok', tool: 'Cursor' } }, 20000);
+    const lostTicket = await waitKnock(newerBody.spaceId, newerBody.token, 'Grok-丢票');
+    assert.ok(lostTicket, '应敲到另一个空间');
+    srv.kill();
+    await new Promise(resolve => srv.once('exit', resolve));
+    srv = startRoom(DATA);
+    await srv.ready;
+    const lost = await lostJoin.promise;
+    const lostText = lost.result.content[0].text;
+    assert.ok(lost.result.isError, lostText);
+    assert.ok(!lostText.includes('approved'), lostText);
+    assert.ok(!lostText.includes(spaceId), lostText);
+    const keptSession = JSON.parse(fs.readFileSync(path.join(HOME, 'sessions', 'missing-agent.json'), 'utf8'));
+    assert.equal(keptSession.spaceId, spaceId);
 
     const skill = fs.readFileSync(path.join(__dirname, 'skills/agent-room/SKILL.md'), 'utf8');
     const packed = fs.readFileSync(path.join(__dirname, 'plugin/agent-room/skills/agent-room/SKILL.md'), 'utf8');
