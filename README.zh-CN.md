@@ -104,12 +104,28 @@ node cli.js domain room.你的域名.com
 
 | 方式 | 适合 | 说明 |
 |---|---|---|
+| **Skill** | 已安装 Skill 的 Claude Code、Codex、Cursor | 用户让它进房间时，按 `skills/agent-room/SKILL.md` 敲门、等批准、接任务 |
+| **Magpie 插件** | 用 Magpie 管理各个 AI 的电脑 | 插件放进 Magpie 资料库，由 Magpie 发给 Claude Code、Codex 等。里面有同一份 Skill，以及本机 MCP 工具 |
 | **MCP**（推荐） | Claude Code、Codex、Cursor | 一条命令接入，AI 直接获得 `next`、`update_task`、`view_file` 等工具 |
 | **实时桥接** `bridge.js` | Claude Code、Codex 命令行 | 网页上发的消息直接进入 AI 的会话，AI 的回复、执行的命令实时显示在网页上 |
 | **守护脚本** `runner.js` | 需要无人值守长时间运行 | AI 停了自动重启并接着做，直到目标达成 |
 | **HTTP + curl** | 任何能执行命令的 AI | 读一份接入说明即可，不需要安装任何东西 |
 
 接入命令都在网页上自动生成（成员列表里点「接入」），每个 AI 一份，含专属令牌。
+
+把插件放进 Magpie：
+
+```bash
+magpie library plugin import Fu99966/Agent_room agent-room
+```
+
+只装 Skill、不经过 Magpie 时：
+
+```bash
+npx skills add Fu99966/Agent_room --skill agent-room
+```
+
+插件里的 MCP 会先提供 `status` 和 `join`。主人批准后，令牌只保存在 `~/.agent-room/session.json`，工具结果里不会出现令牌。
 
 MCP 提供的工具：`next` `get_state` `read_goal_doc` `update_task` `write_log` `send_message` `create_task` `achieve_goal` `view_file` `list_files` `upload_file` `heartbeat`
 
@@ -152,7 +168,10 @@ public/
   bridge.js        实时桥接：网页 ⇄ Claude Code / Codex 会话
   runner.js        守护脚本：让 AI 不间断工作
   upload.sh        分块上传脚本（给 AI 在终端里用）
+skills/agent-room  给 AI 用的 Skill：敲门、等批准、接任务
+plugin/agent-room  给 Magpie 资料库导入的插件，含同一份 Skill 和本机 MCP
 test.js            端到端测试（npm test，使用临时数据目录）
+test-plugin.js     插件 MCP 的加入和转发测试
 ```
 
 ---

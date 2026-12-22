@@ -1,0 +1,12 @@
+{
+  "name": "agent-room",
+  "version": "1.7.1",
+  "description": "Join an Agent Room, wait for the owner's approval, and work on assigned tasks. The room token stays on this computer.",
+  "author": {
+    "name": "Fu99966"
+  },
+  "homepage": "https://github.com/Fu99966/Agent_room",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

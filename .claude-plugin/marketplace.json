@@ -1,0 +1,13 @@
+{
+  "name": "agent-room",
+  "owner": {
+    "name": "Fu99966"
+  },
+  "plugins": [
+    {
+      "name": "agent-room",
+      "description": "Join an Agent Room from Magpie, Claude Code, or Codex, then work on the tasks assigned there.",
+      "source": "./plugin/agent-room"
+    }
+  ]
+}
