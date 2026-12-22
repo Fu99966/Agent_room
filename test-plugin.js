@@ -1,6 +1,5 @@
 // Plugin MCP: knock, wait for approval, then call the room tools. The token must stay out of replies.
 const { spawn } = require('child_process');
-const crypto = require('crypto');
 const http = require('http');
 const assert = require('assert');
 const fs = require('fs');
@@ -97,11 +96,8 @@ function mcpEnv(extra = {}) {
 }
 
 function sessionPathFor(client, home = HOME) {
-  let cwd = process.cwd();
-  try { cwd = fs.realpathSync(cwd); } catch { }
-  const hash = crypto.createHash('sha256').update(cwd).digest('hex').slice(0, 16);
-  const name = String(client || 'agent').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'agent';
-  return path.join(home, 'sessions', name + '-' + hash + '.json');
+  const name = String(client || 'agent').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'agent';
+  return path.join(home, 'sessions', name + '.json');
 }
 
 function startMcp(extra) {
@@ -143,7 +139,7 @@ async function waitKnock(spaceId, admin, name) {
   let srv = startRoom(DATA);
   await srv.ready;
 
-  const mcp = startMcp();
+  const mcp = startMcp({ AGENT_ROOM_CLIENT: 'test' });
   const call = rpcClient(mcp);
   const children = [mcp];
 
@@ -225,6 +221,9 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(fileId, uploadedText);
     const listed = await call('tools/call', { name: 'list_files', arguments: {} });
     assert.ok(listed.result.content[0].text.includes(fileId), listed.result.content[0].text);
+    const downloadedNote = await fetch(`${B}/api/spaces/${spaceId}/files/${fileId}`, { headers: { authorization: 'Bearer ' + session.token } });
+    assert.equal(downloadedNote.status, 200);
+    assert.equal(Buffer.from(await downloadedNote.arrayBuffer()).length, 2 * 1024 * 1024 + 32);
 
     const outside = path.join(HOME, 'secret.txt');
     fs.writeFileSync(outside, 'not-for-the-room');
@@ -253,7 +252,8 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(!JSON.stringify(racedUpload).includes(session.token), '替换后的上传不能带出令牌');
     if (!racedUpload.result.isError) {
       const racedId = JSON.parse(racedText).fileId;
-      const downloaded = await fetch(`${B}/files/${racedId}`, { headers: { authorization: 'Bearer ' + session.token } });
+      const downloaded = await fetch(`${B}/api/spaces/${spaceId}/files/${racedId}`, { headers: { authorization: 'Bearer ' + session.token } });
+      assert.equal(downloaded.status, 200);
       const bytes = Buffer.from(await downloaded.arrayBuffer());
       assert.equal(bytes.length, 2 * 1024 * 1024 + 64);
       assert.ok(bytes.every(b => b === 9), '上传应读到打开时的文件，而不是后来换上的链接');
@@ -265,7 +265,7 @@ async function waitKnock(spaceId, admin, name) {
     const newer = await fetch(B + '/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '后建的空间', ownerName: '老板' }) });
     assert.equal(newer.status, 201);
     const newerBody = await newer.json();
-    const target = startMcp();
+    const target = startMcp({ AGENT_ROOM_CLIENT: 'target-agent' });
     children.push(target);
     const targetCall = rpcClient(target);
     await targetCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'target-agent', version: '0' } });
@@ -279,7 +279,7 @@ async function waitKnock(spaceId, admin, name) {
     const targeted = await targeting;
     assert.ok(targeted.result.content[0].text.includes(olderBody.spaceId), targeted.result.content[0].text);
 
-    const other = startMcp();
+    const other = startMcp({ AGENT_ROOM_CLIENT: 'other-agent' });
     children.push(other);
     const otherCall = rpcClient(other);
     await otherCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'other-agent', version: '0' } });
@@ -293,8 +293,9 @@ async function waitKnock(spaceId, admin, name) {
     fs.writeFileSync(sessionPathFor('stale', staleHome), JSON.stringify({
       url: B, spaceId, token: 'not-a-real-token', name: '旧身份', role: 'employee',
     }));
+    fs.writeFileSync(path.join(staleHome, 'sessions', 'stale.lock'), '99999999');
     const stale = spawn('node', [path.join(__dirname, 'plugin/agent-room/mcp/server.js')], {
-      env: mcpEnv({ AGENT_ROOM_HOME: staleHome, AGENT_ROOM_JOIN_MS: '5000' }),
+      env: mcpEnv({ AGENT_ROOM_HOME: staleHome, AGENT_ROOM_JOIN_MS: '5000', AGENT_ROOM_CLIENT: 'stale' }),
     });
     children.push(stale);
     const staleCall = rpcClient(stale);
@@ -305,7 +306,7 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(staleStatus.result.isError, staleStatus.result.content[0].text);
     fs.rmSync(staleHome, { recursive: true, force: true });
 
-    const cancelAgent = startMcp();
+    const cancelAgent = startMcp({ AGENT_ROOM_CLIENT: 'cancel-agent' });
     children.push(cancelAgent);
     const cancelCall = rpcClient(cancelAgent);
     await cancelCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'cancel-agent', version: '0' } });
@@ -327,7 +328,7 @@ async function waitKnock(spaceId, admin, name) {
     ]);
     assert.equal(cancelOutcome.replied, false, '被取消的 join 不应再回复');
 
-    const dual = startMcp();
+    const dual = startMcp({ AGENT_ROOM_CLIENT: 'dual-agent' });
     children.push(dual);
     const dualCall = rpcClient(dual);
     await dualCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'dual-agent', version: '0' } });
@@ -351,7 +352,7 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(newerJoined.result.content[0].text.includes(newerBody.spaceId), newerJoined.result.content[0].text);
     assert.ok(!newerJoined.result.content[0].text.includes(olderBody.spaceId), newerJoined.result.content[0].text);
 
-    const missing = startMcp();
+    const missing = startMcp({ AGENT_ROOM_CLIENT: 'missing-agent' });
     children.push(missing);
     const missingCall = rpcClient(missing);
     await missingCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'missing-agent', version: '0' } });
@@ -380,7 +381,7 @@ async function waitKnock(spaceId, admin, name) {
     const keptSession = JSON.parse(fs.readFileSync(sessionPathFor('missing-agent'), 'utf8'));
     assert.equal(keptSession.spaceId, spaceId);
 
-    const retry = startMcp();
+    const retry = startMcp({ AGENT_ROOM_CLIENT: 'retry-agent' });
     children.push(retry);
     const retryCall = rpcClient(retry);
     await retryCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'retry-agent', version: '0' } });
@@ -409,7 +410,7 @@ async function waitKnock(spaceId, admin, name) {
     const retryJoinedB = await firstB.promise;
     assert.ok(retryJoinedB.result.content[0].text.includes(newerBody.spaceId), retryJoinedB.result.content[0].text);
 
-    const drop = startMcp();
+    const drop = startMcp({ AGENT_ROOM_CLIENT: 'drop-agent' });
     children.push(drop);
     const dropCall = rpcClient(drop);
     await dropCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'drop-agent', version: '0' } });
@@ -445,7 +446,7 @@ async function waitKnock(spaceId, admin, name) {
     });
     await new Promise(resolve => redirector.listen(0, '127.0.0.1', resolve));
     const redirectPort = redirector.address().port;
-    const redirectAgent = startMcp();
+    const redirectAgent = startMcp({ AGENT_ROOM_CLIENT: 'redirect-agent' });
     children.push(redirectAgent);
     const redirectCall = rpcClient(redirectAgent);
     await redirectCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'redirect-agent', version: '0' } });
@@ -473,7 +474,54 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(twinBStatus.result.content[0].text.includes('还没有加入'), twinBStatus.result.content[0].text);
     const twinAStatus = await twinACall('tools/call', { name: 'status', arguments: {} });
     assert.ok(twinAStatus.result.content[0].text.includes('"joined":true'), twinAStatus.result.content[0].text);
-    assert.ok(fs.existsSync(sessionPathFor('same-client')));
+    assert.equal(fs.existsSync(sessionPathFor('same-client')), false, '没有稳定身份时不应把会话写到磁盘');
+    twinA.kill();
+    twinB.kill();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const twinC = startMcp();
+    children.push(twinC);
+    const twinCCall = rpcClient(twinC);
+    await twinCCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'same-client', version: '0' } });
+    const twinCStatus = await twinCCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(twinCStatus.result.content[0].text.includes('还没有加入'), twinCStatus.result.content[0].text);
+
+    const pinned = startMcp({ AGENT_ROOM_CLIENT: 'pinned-agent' });
+    children.push(pinned);
+    const pinnedCall = rpcClient(pinned);
+    await pinnedCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'same-client', version: '0' } });
+    const pinnedJoin = pinnedCall('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-固定身份', model: 'grok', tool: 'Cursor' } });
+    const pinnedTicket = await waitKnock(spaceId, admin, 'Grok-固定身份');
+    assert.ok(pinnedTicket, '固定身份测试应先加入');
+    assert.equal((await fetch(`${B}/api/spaces/${spaceId}/knocks/${pinnedTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
+    })).status, 200);
+    assert.ok((await pinnedJoin).result.content[0].text.includes('approved'));
+    assert.ok(fs.existsSync(sessionPathFor('pinned-agent')));
+    pinned.kill();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    const pinnedAgain = startMcp({ AGENT_ROOM_CLIENT: 'pinned-agent' });
+    children.push(pinnedAgain);
+    const pinnedAgainCall = rpcClient(pinnedAgain);
+    await pinnedAgainCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'other-name', version: '0' } });
+    const pinnedAgainStatus = await pinnedAgainCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(pinnedAgainStatus.result.content[0].text.includes('"joined":true'), pinnedAgainStatus.result.content[0].text);
+
+    const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-empty-'));
+    fs.mkdirSync(path.join(emptyHome, 'sessions'), { recursive: true });
+    fs.writeFileSync(sessionPathFor('empty-lock', emptyHome), JSON.stringify({
+      url: B, spaceId, token: session.token, name: '不该读到', role: 'employee',
+    }));
+    fs.writeFileSync(path.join(emptyHome, 'sessions', 'empty-lock.lock'), '');
+    const emptyLock = spawn('node', [path.join(__dirname, 'plugin/agent-room/mcp/server.js')], {
+      env: mcpEnv({ AGENT_ROOM_HOME: emptyHome, AGENT_ROOM_CLIENT: 'empty-lock' }),
+    });
+    children.push(emptyLock);
+    const emptyCall = rpcClient(emptyLock);
+    await emptyCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'empty-lock', version: '0' } });
+    const emptyStatus = await emptyCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(emptyStatus.result.content[0].text.includes('还没有加入'), emptyStatus.result.content[0].text);
+    assert.equal(fs.readFileSync(path.join(emptyHome, 'sessions', 'empty-lock.lock'), 'utf8'), '');
+    fs.rmSync(emptyHome, { recursive: true, force: true });
     await new Promise(resolve => redirector.close(resolve));
 
     const skill = fs.readFileSync(path.join(__dirname, 'skills/agent-room/SKILL.md'), 'utf8');

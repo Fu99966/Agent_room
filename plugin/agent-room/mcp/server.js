@@ -2,9 +2,9 @@
 // Local MCP server for the Agent Room plugin.
 // Before the owner approves, it offers status and join.
 // After approval it forwards the room's own MCP tools.
-// Each agent keeps its own session under ~/.agent-room/sessions/.
+// A saved session is kept only for a stable identity: AGENT_ROOM_CLIENT,
+// or the host session id. Without that, the token stays in this process.
 // The token is never returned to the agent.
-const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -51,9 +51,11 @@ const uploadTool = {
   },
 };
 
-let clientKey = safeKey(process.env.AGENT_ROOM_CLIENT || 'agent');
+let clientKey = '';
+let persistSession = false;
 let heldLock = '';
 let memorySession = null;
+const LOCK_GRACE_MS = 1000;
 let framing = 'ndjson';
 const joins = new Map();
 let joinTail = Promise.resolve();
@@ -74,10 +76,6 @@ function safeKey(raw) {
   return key || 'agent';
 }
 
-function shortHash(value) {
-  return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 16);
-}
-
 function hostSessionKey() {
   const pinned = String(process.env.AGENT_ROOM_CLIENT || '').trim();
   if (pinned) return safeKey(pinned);
@@ -93,14 +91,6 @@ function hostSessionKey() {
   return '';
 }
 
-function slotBase(clientName) {
-  const host = hostSessionKey();
-  if (host) return host;
-  let cwd = process.cwd();
-  try { cwd = fs.realpathSync(cwd); } catch { }
-  return safeKey(clientName || 'agent').slice(0, 40) + '-' + shortHash(cwd);
-}
-
 function lockPath(key) {
   return path.join(HOME, 'sessions', key + '.lock');
 }
@@ -110,11 +100,33 @@ function pidAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
 
+function lockText(file) {
+  try { return fs.readFileSync(file, 'utf8'); } catch { return null; }
+}
+
+function lockOwner(raw) {
+  const text = String(raw || '').trim();
+  if (!/^[1-9]\d*$/.test(text)) return 0;
+  const pid = Number(text);
+  return Number.isSafeInteger(pid) ? pid : 0;
+}
+
+function lockFresh(file) {
+  try { return Date.now() - fs.statSync(file).mtimeMs < LOCK_GRACE_MS; } catch { return false; }
+}
+
+function restoreLock(tomb, file) {
+  try { fs.renameSync(tomb, file); return; } catch { }
+  try {
+    fs.linkSync(tomb, file);
+    fs.unlinkSync(tomb);
+  } catch { }
+}
+
 function releaseClientLock() {
   if (!heldLock) return;
   try {
-    const owner = Number(String(fs.readFileSync(heldLock, 'utf8')).trim());
-    if (owner === process.pid) fs.unlinkSync(heldLock);
+    if (lockOwner(lockText(heldLock)) === process.pid) fs.unlinkSync(heldLock);
   } catch { }
   heldLock = '';
 }
@@ -122,41 +134,50 @@ function releaseClientLock() {
 function tryLock(key) {
   const file = lockPath(key);
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 8; i++) {
     try {
-      fs.writeFileSync(file, String(process.pid), { flag: 'wx', mode: 0o600 });
+      const fd = fs.openSync(file, 'wx', 0o600);
+      try { fs.writeSync(fd, String(process.pid)); }
+      finally { fs.closeSync(fd); }
       heldLock = file;
       return true;
     } catch (e) {
       if (e.code !== 'EEXIST') return false;
-      let owner = 0;
-      try { owner = Number(String(fs.readFileSync(file, 'utf8')).trim()); } catch { }
+      const raw = lockText(file);
+      if (raw === null) continue;
+      const owner = lockOwner(raw);
       if (owner === process.pid) {
         heldLock = file;
         return true;
       }
-      if (pidAlive(owner)) return false;
-      try { fs.unlinkSync(file); } catch { }
+      if (owner && pidAlive(owner)) return false;
+      // An empty or unreadable lock may still be mid-write. Do not steal it yet.
+      if (!owner && lockFresh(file)) return false;
+      const tomb = file + '.reclaim-' + process.pid + '-' + i;
+      try { fs.renameSync(file, tomb); } catch { continue; }
+      if (lockText(tomb) !== raw) {
+        restoreLock(tomb, file);
+        continue;
+      }
+      try { fs.unlinkSync(tomb); } catch { }
     }
   }
   return false;
 }
 
-function bindClient(clientName) {
+function bindClient() {
   releaseClientLock();
   memorySession = null;
-  if (String(process.env.AGENT_ROOM_CLIENT || '').trim()) {
-    clientKey = safeKey(process.env.AGENT_ROOM_CLIENT);
+  persistSession = false;
+  const key = hostSessionKey();
+  if (key && tryLock(key)) {
+    clientKey = key;
+    persistSession = true;
     return;
   }
-  const base = slotBase(clientName);
-  if (tryLock(base)) {
-    clientKey = base;
-    return;
-  }
-  const alt = safeKey(base.slice(0, 60) + '-' + process.pid);
-  tryLock(alt);
-  clientKey = alt;
+  // No stable id, or another live process already holds it. Stay in memory so a
+  // restart cannot load a different agent's saved token.
+  clientKey = 'mem-' + process.pid;
 }
 
 function safeSpaceId(value) {
@@ -169,6 +190,7 @@ function sessionFile() {
 
 function readSession() {
   if (memorySession) return memorySession;
+  if (!persistSession) return null;
   try {
     const s = JSON.parse(fs.readFileSync(sessionFile(), 'utf8'));
     if (s && s.url && safeSpaceId(s.spaceId) && s.token) {
@@ -190,6 +212,7 @@ function saveSession(session) {
     client: clientKey,
   };
   memorySession = saved;
+  if (!persistSession) return;
   fs.mkdirSync(path.dirname(sessionFile()), { recursive: true, mode: 0o700 });
   fs.chmodSync(path.dirname(sessionFile()), 0o700);
   fs.writeFileSync(sessionFile(), JSON.stringify(saved, null, 2), { mode: 0o600 });
@@ -710,7 +733,7 @@ async function handle(msg, signal) {
   }
   try {
     if (msg.method === 'initialize') {
-      bindClient(msg.params?.clientInfo?.name || 'agent');
+      bindClient();
       return {
         jsonrpc: '2.0', id: msg.id,
         result: {

@@ -125,7 +125,7 @@ magpie library plugin import Fu99966/Agent_room agent-room
 npx skills add Fu99966/Agent_room --skill agent-room
 ```
 
-插件里的 MCP 会先提供 `status` 和 `join`。主人批准后，令牌只保存在该 Agent 自己的 `~/.agent-room/sessions/` 里，工具结果里不会出现令牌。两个 Agent 即使报了同一个客户端名字，只要前一个还在运行，后一个也会用自己的会话。要固定某一份已保存的身份，设置 `AGENT_ROOM_CLIENT`。房间请求不会跟随跳转。`upload_file` 由本机直接上传，令牌不会出现在命令里；它会先打开文件再联系房间，而且只读取工作目录里的文件。设置了 `AGENT_ROOM_UPLOAD_ROOT` 时，只读取那个目录。
+插件里的 MCP 会先提供 `status` 和 `join`。主人批准后，工具结果里不会出现令牌。只有进程有稳定身份时，令牌才会写进 `~/.agent-room/sessions/`：设置了 `AGENT_ROOM_CLIENT`，或者宿主提供了 Claude Code、Codex、Cursor 的会话编号。没有稳定身份时，令牌只留在当前进程的内存里，重启后也不会读到另一个 Agent 的令牌。房间请求不会跟随跳转。`upload_file` 由本机直接上传，令牌不会出现在命令里；它会先打开文件再联系房间，而且只读取工作目录里的文件。设置了 `AGENT_ROOM_UPLOAD_ROOT` 时，只读取那个目录。
 
 MCP 提供的工具：`next` `get_state` `read_goal_doc` `update_task` `write_log` `send_message` `create_task` `achieve_goal` `view_file` `list_files` `upload_file` `heartbeat`
 
