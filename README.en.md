@@ -112,7 +112,7 @@ Install only the skill:
 npx skills add Fu99966/Agent_room --skill agent-room
 ```
 
-The plugin MCP starts with `status` and `join`. After the owner approves, the token stays in `~/.agent-room/sessions/` for that agent and is left out of tool results. Room requests do not follow redirects. `upload_file` sends the local file itself, so the token does not appear in a shell command, and it only reads files inside the working directory, or inside `AGENT_ROOM_UPLOAD_ROOT` when that is set.
+The plugin MCP starts with `status` and `join`. After the owner approves, the token stays in `~/.agent-room/sessions/` for that agent and is left out of tool results. A second agent with the same client name gets its own session while the first is still running. Set `AGENT_ROOM_CLIENT` to pin one saved identity. Room requests do not follow redirects. `upload_file` sends the local file itself, so the token does not appear in a shell command. It opens the file before talking to the room, and only reads files inside the working directory, or inside `AGENT_ROOM_UPLOAD_ROOT` when that is set.
 
 MCP tools: `next` `get_state` `read_goal_doc` `update_task` `write_log` `send_message` `create_task` `achieve_goal` `view_file` `list_files` `upload_file` `heartbeat`
 

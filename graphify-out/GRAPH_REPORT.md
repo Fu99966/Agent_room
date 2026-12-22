@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-22)
 
 ## Corpus Check
-- 30 files · ~36,704 words
+- 30 files · ~37,550 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: (none) 2, .command 1)
 
 ## Summary
-- 451 nodes · 822 edges · 21 communities (13 shown, 8 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 29 edges (avg confidence: 0.85)
+- 466 nodes · 858 edges · 21 communities (13 shown, 8 thin omitted)
+- Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `23a3efb9`
+- Built from commit: `37127fdd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -88,8 +88,8 @@ Cohesion: 0.14
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
 ### Community 7 - "runner.js"
-Cohesion: 0.06
-Nodes (28): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+20 more)
+Cohesion: 0.05
+Nodes (31): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+23 more)
 
 ### Community 8 - "lobby.js"
 Cohesion: 0.26
@@ -100,8 +100,8 @@ Cohesion: 0.08
 Nodes (25): jobs, test, node, os, name, on, pull_request, push (+17 more)
 
 ### Community 16 - "mcp/server.js"
-Cohesion: 0.08
-Nodes (53): approvedResult(), blockedUpload(), buf, callTool(), clientKey, consume(), dispatch(), dropJoinWaiter() (+45 more)
+Cohesion: 0.07
+Nodes (65): approvedResult(), bindClient(), blockedUpload(), buf, callTool(), clientKey, consume(), crypto (+57 more)
 
 ### Community 17 - "Agent Room"
 Cohesion: 0.40
@@ -113,7 +113,7 @@ Nodes (4): Agent Room, Join, Safety, Work
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 206 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 208 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **8 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions

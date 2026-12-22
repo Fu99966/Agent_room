@@ -4,6 +4,7 @@
 // After approval it forwards the room's own MCP tools.
 // Each agent keeps its own session under ~/.agent-room/sessions/.
 // The token is never returned to the agent.
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -51,6 +52,7 @@ const uploadTool = {
 };
 
 let clientKey = safeKey(process.env.AGENT_ROOM_CLIENT || 'agent');
+let heldLock = '';
 let memorySession = null;
 let framing = 'ndjson';
 const joins = new Map();
@@ -68,8 +70,93 @@ const fallbackRoomTools = [
 });
 
 function safeKey(raw) {
-  const key = String(raw || 'agent').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  const key = String(raw || 'agent').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
   return key || 'agent';
+}
+
+function shortHash(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 16);
+}
+
+function hostSessionKey() {
+  const pinned = String(process.env.AGENT_ROOM_CLIENT || '').trim();
+  if (pinned) return safeKey(pinned);
+  const hosts = [
+    ['claude', process.env.CLAUDE_CODE_SESSION_ID],
+    ['codex', process.env.CODEX_THREAD_ID || process.env.CODEX_SESSION_ID],
+    ['cursor', process.env.CURSOR_CONVERSATION_ID],
+  ];
+  for (const [prefix, value] of hosts) {
+    const id = String(value || '').trim();
+    if (id) return safeKey(prefix + '-' + id);
+  }
+  return '';
+}
+
+function slotBase(clientName) {
+  const host = hostSessionKey();
+  if (host) return host;
+  let cwd = process.cwd();
+  try { cwd = fs.realpathSync(cwd); } catch { }
+  return safeKey(clientName || 'agent').slice(0, 40) + '-' + shortHash(cwd);
+}
+
+function lockPath(key) {
+  return path.join(HOME, 'sessions', key + '.lock');
+}
+
+function pidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+function releaseClientLock() {
+  if (!heldLock) return;
+  try {
+    const owner = Number(String(fs.readFileSync(heldLock, 'utf8')).trim());
+    if (owner === process.pid) fs.unlinkSync(heldLock);
+  } catch { }
+  heldLock = '';
+}
+
+function tryLock(key) {
+  const file = lockPath(key);
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  for (let i = 0; i < 2; i++) {
+    try {
+      fs.writeFileSync(file, String(process.pid), { flag: 'wx', mode: 0o600 });
+      heldLock = file;
+      return true;
+    } catch (e) {
+      if (e.code !== 'EEXIST') return false;
+      let owner = 0;
+      try { owner = Number(String(fs.readFileSync(file, 'utf8')).trim()); } catch { }
+      if (owner === process.pid) {
+        heldLock = file;
+        return true;
+      }
+      if (pidAlive(owner)) return false;
+      try { fs.unlinkSync(file); } catch { }
+    }
+  }
+  return false;
+}
+
+function bindClient(clientName) {
+  releaseClientLock();
+  memorySession = null;
+  if (String(process.env.AGENT_ROOM_CLIENT || '').trim()) {
+    clientKey = safeKey(process.env.AGENT_ROOM_CLIENT);
+    return;
+  }
+  const base = slotBase(clientName);
+  if (tryLock(base)) {
+    clientKey = base;
+    return;
+  }
+  const alt = safeKey(base.slice(0, 60) + '-' + process.pid);
+  tryLock(alt);
+  clientKey = alt;
 }
 
 function safeSpaceId(value) {
@@ -207,7 +294,7 @@ async function roomFetch(url, opt = {}) {
 
 function insideDir(root, file) {
   const rel = path.relative(root, file);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel));
 }
 
 function realOrResolved(target) {
@@ -240,6 +327,50 @@ function resolveUpload(file) {
     return { error: '只能上传工作目录里的文件，不能上传会话或密钥文件。' };
   }
   return { file: resolved };
+}
+
+function fdRealPath(fd) {
+  for (const candidate of [`/proc/self/fd/${fd}`, `/dev/fd/${fd}`]) {
+    try { return fs.realpathSync(candidate); } catch { }
+  }
+  return '';
+}
+
+function openUpload(file) {
+  const picked = resolveUpload(file);
+  if (picked.error) return picked;
+  let root;
+  try { root = uploadRoot(); } catch { return { error: '找不到允许上传的目录。' }; }
+  const flags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+  let fd;
+  try { fd = fs.openSync(picked.file, flags); } catch { return { error: '找不到这个文件。' }; }
+  const fail = message => {
+    try { fs.closeSync(fd); } catch { }
+    return { error: message };
+  };
+  let st;
+  try { st = fs.fstatSync(fd); } catch { return fail('找不到这个文件。'); }
+  if (!st.isFile()) return fail('这个路径不是文件。');
+  if (st.size <= 0) return fail('文件是空的。');
+  const actual = fdRealPath(fd) || picked.file;
+  if (!insideDir(root, actual) || blockedUpload(actual)) {
+    return fail('只能上传工作目录里的文件，不能上传会话或密钥文件。');
+  }
+  try {
+    const now = fs.lstatSync(picked.file);
+    if (now.isSymbolicLink() || now.ino !== st.ino || now.dev !== st.dev) {
+      return fail('只能上传工作目录里的文件，不能上传会话或密钥文件。');
+    }
+  } catch {
+    return fail('找不到这个文件。');
+  }
+  return { fd, size: st.size, file: actual };
+}
+
+function readOpened(fd, offset, length) {
+  const buf = Buffer.alloc(length);
+  const n = fs.readSync(fd, buf, 0, length, offset);
+  return buf.subarray(0, n);
 }
 
 async function statusTool(signal) {
@@ -486,62 +617,58 @@ function fileHeaders(session, file, args) {
 }
 
 async function uploadLocal(session, args, signal) {
-  const picked = resolveUpload(String(args.path || ''));
-  if (picked.error) return textResult(picked.error, true);
-  const file = picked.file;
-  let st;
-  try { st = fs.statSync(file); } catch { return textResult('找不到这个文件。', true); }
-  if (!st.isFile()) return textResult('这个路径不是文件。', true);
-  if (st.size <= 0) return textResult('文件是空的。', true);
-  const headers = fileHeaders(session, file, args);
-  const base = `${session.url}/api/spaces/${session.spaceId}/files`;
-  let uploaded;
-  if (st.size <= CHUNK) {
-    uploaded = await roomFetch(base, {
-      method: 'POST',
-      headers: { ...headers, 'content-length': String(st.size) },
-      body: fs.readFileSync(file),
-      timeout: 120000,
-      signal,
-    });
-  } else {
-    const started = await roomFetch(`${base}/uploads`, { method: 'POST', headers, timeout: 30000, signal });
-    if (started.status !== 201 || !started.data?.uploadId) {
-      return textResult(`上传失败：${started.data?.error || started.status}`, true);
-    }
-    const fd = fs.openSync(file, 'r');
-    try {
-      const buf = Buffer.alloc(CHUNK);
-      for (let offset = 0, part = 0; offset < st.size; offset += CHUNK, part++) {
-        const n = fs.readSync(fd, buf, 0, Math.min(CHUNK, st.size - offset), offset);
+  const opened = openUpload(String(args.path || ''));
+  if (opened.error) return textResult(opened.error, true);
+  const { fd, size, file } = opened;
+  try {
+    const headers = fileHeaders(session, file, args);
+    const base = `${session.url}/api/spaces/${session.spaceId}/files`;
+    let uploaded;
+    if (size <= CHUNK) {
+      uploaded = await roomFetch(base, {
+        method: 'POST',
+        headers: { ...headers, 'content-length': String(size) },
+        body: readOpened(fd, 0, size),
+        timeout: 120000,
+        signal,
+      });
+    } else {
+      const started = await roomFetch(`${base}/uploads`, { method: 'POST', headers, timeout: 30000, signal });
+      if (started.status !== 201 || !started.data?.uploadId) {
+        return textResult(`上传失败：${started.data?.error || started.status}`, true);
+      }
+      for (let offset = 0, part = 0; offset < size; offset += CHUNK, part++) {
+        const body = readOpened(fd, offset, Math.min(CHUNK, size - offset));
         const put = await roomFetch(`${base}/uploads/${started.data.uploadId}/${part}`, {
           method: 'PUT',
           headers: { authorization: headers.authorization, 'content-type': 'application/octet-stream' },
-          body: buf.subarray(0, n),
+          body,
           timeout: 120000,
           signal,
         });
         if (put.status !== 200) return textResult(`上传失败：${put.data?.error || put.status}`, true);
       }
-    } finally { fs.closeSync(fd); }
-    uploaded = await roomFetch(`${base}/uploads/${started.data.uploadId}/complete`, {
-      method: 'POST',
-      headers: { authorization: headers.authorization },
-      timeout: 120000,
-      signal,
-    });
+      uploaded = await roomFetch(`${base}/uploads/${started.data.uploadId}/complete`, {
+        method: 'POST',
+        headers: { authorization: headers.authorization },
+        timeout: 120000,
+        signal,
+      });
+    }
+    if (uploaded.status !== 201 || !uploaded.data?.file?.id) {
+      return textResult(`上传失败：${uploaded.data?.error || uploaded.status}`, true);
+    }
+    const f = uploaded.data.file;
+    return textResult(JSON.stringify({
+      uploaded: true,
+      fileId: f.id,
+      name: f.name,
+      taskId: f.taskId || null,
+      size: f.size,
+    }));
+  } finally {
+    fs.closeSync(fd);
   }
-  if (uploaded.status !== 201 || !uploaded.data?.file?.id) {
-    return textResult(`上传失败：${uploaded.data?.error || uploaded.status}`, true);
-  }
-  const f = uploaded.data.file;
-  return textResult(JSON.stringify({
-    uploaded: true,
-    fileId: f.id,
-    name: f.name,
-    taskId: f.taskId || null,
-    size: f.size,
-  }));
 }
 
 async function callTool(name, args, signal) {
@@ -570,8 +697,7 @@ async function handle(msg, signal) {
   }
   try {
     if (msg.method === 'initialize') {
-      if (!process.env.AGENT_ROOM_CLIENT) clientKey = safeKey(msg.params?.clientInfo?.name || 'agent');
-      memorySession = null;
+      bindClient(msg.params?.clientInfo?.name || 'agent');
       return {
         jsonrpc: '2.0', id: msg.id,
         result: {
@@ -669,8 +795,12 @@ async function dispatch(json) {
 
 function start() {
   process.stdin.on('data', chunk => { buf = Buffer.concat([buf, chunk]); consume(); });
-  process.stdin.on('end', () => Promise.allSettled([...running]).then(() => outChain).finally(() => process.exit(0)));
+  process.stdin.on('end', () => Promise.allSettled([...running]).then(() => outChain).finally(() => {
+    releaseClientLock();
+    process.exit(0);
+  }));
+  process.on('exit', releaseClientLock);
 }
 
 if (require.main === module) start();
-else module.exports = { roomUrl, roomTarget, safeSpaceId, safeKey };
+else module.exports = { roomUrl, roomTarget, safeSpaceId, safeKey, insideDir };

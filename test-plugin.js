@@ -1,11 +1,12 @@
 // Plugin MCP: knock, wait for approval, then call the room tools. The token must stay out of replies.
 const { spawn } = require('child_process');
+const crypto = require('crypto');
 const http = require('http');
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { roomUrl, roomTarget, safeSpaceId } = require('./plugin/agent-room/mcp/server.js');
+const { roomUrl, roomTarget, safeSpaceId, insideDir } = require('./plugin/agent-room/mcp/server.js');
 
 const PORT = 4398, B = `http://127.0.0.1:${PORT}`;
 const DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-data-'));
@@ -81,9 +82,31 @@ function startRoom(dataDir) {
   return srv;
 }
 
-function startMcp() {
+function mcpEnv(extra = {}) {
+  const env = {
+    ...process.env,
+    AGENT_ROOM_HOME: HOME,
+    AGENT_ROOM_JOIN_MS: '15000',
+    AGENT_ROOM_UPLOAD_ROOT: UPLOAD,
+    ...extra,
+  };
+  for (const key of ['AGENT_ROOM_CLIENT', 'CLAUDE_CODE_SESSION_ID', 'CODEX_THREAD_ID', 'CODEX_SESSION_ID', 'CURSOR_CONVERSATION_ID']) {
+    if (!Object.prototype.hasOwnProperty.call(extra, key)) delete env[key];
+  }
+  return env;
+}
+
+function sessionPathFor(client, home = HOME) {
+  let cwd = process.cwd();
+  try { cwd = fs.realpathSync(cwd); } catch { }
+  const hash = crypto.createHash('sha256').update(cwd).digest('hex').slice(0, 16);
+  const name = String(client || 'agent').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'agent';
+  return path.join(home, 'sessions', name + '-' + hash + '.json');
+}
+
+function startMcp(extra) {
   const mcp = spawn('node', [path.join(__dirname, 'plugin/agent-room/mcp/server.js')], {
-    env: { ...process.env, AGENT_ROOM_HOME: HOME, AGENT_ROOM_JOIN_MS: '15000', AGENT_ROOM_UPLOAD_ROOT: UPLOAD },
+    env: mcpEnv(extra),
   });
   let mcpErr = '';
   mcp.stderr.on('data', d => mcpErr += d);
@@ -113,6 +136,9 @@ async function waitKnock(spaceId, admin, name) {
   assert.equal(roomTarget('http://room.example/?space=abc123').spaceId, 'abc123');
   assert.equal(safeSpaceId('../etc/passwd'), false);
   assert.equal(safeSpaceId('abc123'), true);
+  assert.equal(insideDir('/tmp/upload', '/tmp/upload/..notes.txt'), true);
+  assert.equal(insideDir('/tmp/upload', '/tmp/upload/../secret.txt'), false);
+  assert.equal(insideDir('/tmp/upload', '/tmp/other/notes.txt'), false);
 
   let srv = startRoom(DATA);
   await srv.ready;
@@ -165,7 +191,7 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(joinedAgain.result.content[0].text.includes('approved'), joinedAgain.result.content[0].text);
     assert.ok(!joinedText.includes(admin), '回复里不能出现管理员令牌');
 
-    const sessionPath = path.join(HOME, 'sessions', 'test.json');
+    const sessionPath = sessionPathFor('test');
     const session = JSON.parse(fs.readFileSync(sessionPath, 'utf8'));
     assert.equal(session.spaceId, spaceId);
     assert.ok(session.token && session.token !== admin);
@@ -212,6 +238,28 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(linkUpload.result.isError, linkUpload.result.content[0].text);
     assert.ok(!JSON.stringify(linkUpload).includes(session.token), '被拒绝的上传不能带出令牌');
 
+    const dotted = path.join(UPLOAD, '..notes.txt');
+    fs.writeFileSync(dotted, 'dotted name stays inside');
+    const dottedUpload = await call('tools/call', { name: 'upload_file', arguments: { path: dotted, caption: 'dotted' } });
+    assert.ok(!dottedUpload.result.isError, dottedUpload.result.content[0].text);
+
+    const raced = path.join(UPLOAD, 'race.bin');
+    fs.writeFileSync(raced, Buffer.alloc(2 * 1024 * 1024 + 64, 9));
+    const racing = call.begin('tools/call', { name: 'upload_file', arguments: { path: raced, caption: 'race' } });
+    fs.unlinkSync(raced);
+    fs.symlinkSync(sessionPath, raced);
+    const racedUpload = await racing.promise;
+    const racedText = racedUpload.result.content[0].text;
+    assert.ok(!JSON.stringify(racedUpload).includes(session.token), '替换后的上传不能带出令牌');
+    if (!racedUpload.result.isError) {
+      const racedId = JSON.parse(racedText).fileId;
+      const downloaded = await fetch(`${B}/files/${racedId}`, { headers: { authorization: 'Bearer ' + session.token } });
+      const bytes = Buffer.from(await downloaded.arrayBuffer());
+      assert.equal(bytes.length, 2 * 1024 * 1024 + 64);
+      assert.ok(bytes.every(b => b === 9), '上传应读到打开时的文件，而不是后来换上的链接');
+    }
+    fs.unlinkSync(raced);
+
     const older = await fetch(B + '/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '先建的空间', ownerName: '老板' }) });
     const olderBody = await older.json();
     const newer = await fetch(B + '/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: '后建的空间', ownerName: '老板' }) });
@@ -242,11 +290,11 @@ async function waitKnock(spaceId, admin, name) {
 
     const staleHome = fs.mkdtempSync(path.join(os.tmpdir(), 'aiws-plugin-stale-'));
     fs.mkdirSync(path.join(staleHome, 'sessions'), { recursive: true });
-    fs.writeFileSync(path.join(staleHome, 'sessions', 'stale.json'), JSON.stringify({
+    fs.writeFileSync(sessionPathFor('stale', staleHome), JSON.stringify({
       url: B, spaceId, token: 'not-a-real-token', name: '旧身份', role: 'employee',
     }));
     const stale = spawn('node', [path.join(__dirname, 'plugin/agent-room/mcp/server.js')], {
-      env: { ...process.env, AGENT_ROOM_HOME: staleHome, AGENT_ROOM_JOIN_MS: '5000' },
+      env: mcpEnv({ AGENT_ROOM_HOME: staleHome, AGENT_ROOM_JOIN_MS: '5000' }),
     });
     children.push(stale);
     const staleCall = rpcClient(stale);
@@ -329,7 +377,7 @@ async function waitKnock(spaceId, admin, name) {
     assert.ok(lost.result.isError, lostText);
     assert.ok(!lostText.includes('approved'), lostText);
     assert.ok(!lostText.includes(spaceId), lostText);
-    const keptSession = JSON.parse(fs.readFileSync(path.join(HOME, 'sessions', 'missing-agent.json'), 'utf8'));
+    const keptSession = JSON.parse(fs.readFileSync(sessionPathFor('missing-agent'), 'utf8'));
     assert.equal(keptSession.spaceId, spaceId);
 
     const retry = startMcp();
@@ -385,7 +433,7 @@ async function waitKnock(spaceId, admin, name) {
       method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + olderBody.token }, body: JSON.stringify({ role: 'employee' }),
     })).status, 200);
     await new Promise(resolve => setTimeout(resolve, 500));
-    const dropSession = JSON.parse(fs.readFileSync(path.join(HOME, 'sessions', 'drop-agent.json'), 'utf8'));
+    const dropSession = JSON.parse(fs.readFileSync(sessionPathFor('drop-agent'), 'utf8'));
     assert.equal(dropSession.spaceId, spaceId, '取消后的加入不应改掉已保存的会话');
     const newerKnocks = await fetch(`${B}/api/spaces/${newerBody.spaceId}/knocks`, { headers: { authorization: 'Bearer ' + newerBody.token } });
     const newerKnockBody = await newerKnocks.json();
@@ -404,7 +452,28 @@ async function waitKnock(spaceId, admin, name) {
     const redirectedJoin = await redirectCall('tools/call', { name: 'join', arguments: { url: `http://127.0.0.1:${redirectPort}`, name: 'Grok-跳转', model: 'grok', tool: 'Cursor' } });
     assert.ok(redirectedJoin.result.isError, redirectedJoin.result.content[0].text);
     assert.ok(redirectedJoin.result.content[0].text.includes('跳转'), redirectedJoin.result.content[0].text);
-    assert.equal(fs.existsSync(path.join(HOME, 'sessions', 'redirect-agent.json')), false);
+    assert.equal(fs.existsSync(sessionPathFor('redirect-agent')), false);
+
+    const twinA = startMcp();
+    children.push(twinA);
+    const twinACall = rpcClient(twinA);
+    await twinACall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'same-client', version: '0' } });
+    const twinJoin = twinACall('tools/call', { name: 'join', arguments: { url: `${B}/s/${spaceId}`, name: 'Grok-同名甲', model: 'grok', tool: 'Cursor' } });
+    const twinTicket = await waitKnock(spaceId, admin, 'Grok-同名甲');
+    assert.ok(twinTicket, '同名隔离测试应先加入');
+    assert.equal((await fetch(`${B}/api/spaces/${spaceId}/knocks/${twinTicket}/approve`, {
+      method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ role: 'employee' }),
+    })).status, 200);
+    assert.ok((await twinJoin).result.content[0].text.includes('approved'));
+    const twinB = startMcp();
+    children.push(twinB);
+    const twinBCall = rpcClient(twinB);
+    await twinBCall('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'same-client', version: '0' } });
+    const twinBStatus = await twinBCall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(twinBStatus.result.content[0].text.includes('还没有加入'), twinBStatus.result.content[0].text);
+    const twinAStatus = await twinACall('tools/call', { name: 'status', arguments: {} });
+    assert.ok(twinAStatus.result.content[0].text.includes('"joined":true'), twinAStatus.result.content[0].text);
+    assert.ok(fs.existsSync(sessionPathFor('same-client')));
     await new Promise(resolve => redirector.close(resolve));
 
     const skill = fs.readFileSync(path.join(__dirname, 'skills/agent-room/SKILL.md'), 'utf8');
