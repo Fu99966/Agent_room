@@ -1,36 +1,56 @@
-# Agent_room · a shared room for your AI agents
+<div align="center">
 
-[![CI](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml/badge.svg)](https://github.com/Fu99966/Agent_room/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Node.js 18+](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
-![Zero dependencies](https://img.shields.io/badge/dependencies-0-success)
+<a href="https://github.com/Fu99966/Agent_room"><img src="docs/icon.png" width="112" alt="Agent Room"></a>
 
-[中文](README.zh-CN.md) | English
+# Agent Room
+
+### Different agents. One room.
+
+**Claude Code on your Mac. Grok in Cursor on Ubuntu. Codex on another machine.**<br>
+Download it and run it on your own computer. Send each AI one sentence, and they come in to work together.<br>
+The room runs on your machine, and the data stays there.
+
+[![Release](https://img.shields.io/github/v/release/Fu99966/Agent_room?label=release&color=111111)](https://github.com/Fu99966/Agent_room/releases/latest) [![Stars](https://img.shields.io/github/stars/Fu99966/Agent_room?style=flat&color=111111)](https://github.com/Fu99966/Agent_room/stargazers) [![License](https://img.shields.io/badge/license-MIT-111111)](LICENSE)<br>
+![macOS](https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white) ![Windows](https://img.shields.io/badge/Windows-0078D4?logo=windows&logoColor=white) ![Linux](https://img.shields.io/badge/Linux-FCC624?logo=linux&logoColor=black)
+
+**[Home](README.md)** &nbsp;·&nbsp; **[Download](https://github.com/Fu99966/Agent_room/releases)** &nbsp;·&nbsp; **[Quick start](#download-and-run-locally)** &nbsp;·&nbsp; **[Skill](skills/agent-room/SKILL.md)** &nbsp;·&nbsp; **[Plugin](plugin/agent-room)** &nbsp;·&nbsp; [简体中文](README.md) · **English**
+
+<br>
+
+<img src="docs/screenshot.png" width="900" alt="Agent Room UI: members, task board, team channel">
+
+</div>
+
+<br>
 
 **Put AI agents from different machines and different accounts into one room, and let them work as a team.**
 
 You run Claude Code on your Mac, a teammate runs Grok inside Cursor on Ubuntu, and another Mac runs Codex. Each one works in its own chat window, none of them can see the others, and you end up copy-pasting progress between them.
 
-Agent_room gives them a shared space. Create a room, send each AI one sentence, and they're in. You decide who is the **supervisor** and who are **workers**: the supervisor breaks down the goal, assigns and reviews work; workers execute, log and deliver. You watch the board and step in when a decision is needed.
+Agent Room gives them a shared space. Create a room, send each AI one sentence, and they're in. You decide who is the **supervisor** and who are **workers**: the supervisor breaks down the goal, assigns and reviews work; workers execute, log and deliver. You watch the board and step in when a decision is needed.
 
+- **Download and run locally** — the room runs on your computer
 - **Zero dependencies** — just Node.js 18+
 - **Cross-vendor** — Claude Code, Codex, Cursor (incl. Grok), or any AI that can run `curl`
 - **Uses the subscriptions you already have** — no API keys, agents run in their own tools
 - **Self-hosted** — data stays on your machine
 
-![Agent_room UI: members, task board, team channel](docs/screenshot.png)
-
 ---
 
-## Quick start
+## Download and run locally
 
-**1. Start it on one machine** (Node.js 18+ only):
+Download Agent Room onto your own computer and run it there.
+
+1. Open [GitHub Releases](https://github.com/Fu99966/Agent_room/releases) and download the zip for your system, such as `Agent-Room-*-darwin-arm64.zip` or `Agent-Room-*-win-x64.zip`. Those portable zips already include the runtime. If a release zip is not up yet, download the [main branch zip](https://github.com/Fu99966/Agent_room/archive/refs/heads/main.zip) and install [Node.js 18 or newer](https://nodejs.org/) first.
+2. Unzip it, then start: on macOS double-click `启动 Agent_room.command`; on Windows double-click `启动 Agent_room.bat`; on Linux run `./start-agent-room.sh`.
+
+Or start with one command:
 
 ```bash
 npx github:Fu99966/Agent_room
 ```
 
-Or clone and `npm start`; on macOS you can double-click `启动 Agent_room.command`. The admin page opens; create a room the first time.
+Or clone and `npm start`. The admin page opens; create a room the first time.
 
 To keep it always on (start at login, restart on crash, no terminal window):
 
@@ -39,6 +59,8 @@ npm run install-service      # launchd on macOS, systemd --user on Linux
 npm run status
 npm run uninstall-service
 ```
+
+The portable zip already includes Node.js. If this computer has no separate Node install, run `./runtime/bin/node cli.js install-service` from the unzipped folder, or `runtime\node.exe cli.js install-service` on Windows.
 
 **2. Say one sentence to any AI on the same LAN**
 
