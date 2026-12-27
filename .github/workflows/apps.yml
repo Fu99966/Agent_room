@@ -16,13 +16,13 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Build debug APK
+      - name: Build release APK
         working-directory: apps/android
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleRelease --no-daemon
       - name: Name the APK
-        run: cp apps/android/app/build/outputs/apk/debug/app-debug.apk Agent-Room-android.apk
+        run: cp apps/android/app/build/outputs/apk/release/app-release.apk Agent-Room-android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Agent-Room-android

@@ -37,6 +37,7 @@ public class MainActivity extends Activity {
   private WebView room;
   private EditText address;
   private ValueCallback<Uri[]> filePathCallback;
+  private Uri roomOrigin;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -58,14 +59,7 @@ public class MainActivity extends Activity {
     room.setWebViewClient(new WebViewClient() {
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-        Uri uri = request.getUrl();
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
-        if (scheme.equals("http") || scheme.equals("https")) return false;
-        try {
-          startActivity(new Intent(Intent.ACTION_VIEW, uri));
-        } catch (ActivityNotFoundException ignored) {
-        }
-        return true;
+        return !sameRoom(request.getUrl());
       }
     });
 
@@ -125,7 +119,7 @@ public class MainActivity extends Activity {
         popup.setWebViewClient(new WebViewClient() {
           @Override
           public boolean shouldOverrideUrlLoading(WebView popupView, WebResourceRequest request) {
-            view.loadUrl(request.getUrl().toString());
+            if (sameRoom(request.getUrl())) view.loadUrl(request.getUrl().toString());
             return true;
           }
         });
@@ -137,6 +131,10 @@ public class MainActivity extends Activity {
     });
 
     room.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+      if (!sameRoom(Uri.parse(url))) {
+        Toast.makeText(this, "只能下载当前房间的文件", Toast.LENGTH_SHORT).show();
+        return;
+      }
       try {
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setMimeType(mimeType);
@@ -175,10 +173,37 @@ public class MainActivity extends Activity {
     if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
       url = "http://" + url;
     }
+    Uri parsed = Uri.parse(url);
+    if (!isHttpRoom(parsed)) {
+      Toast.makeText(this, "请填写 http 或 https 房间地址", Toast.LENGTH_SHORT).show();
+      return;
+    }
+    roomOrigin = parsed;
     prefs.edit().putString("roomAddress", url).apply();
     connectPane.setVisibility(View.GONE);
     room.setVisibility(View.VISIBLE);
     room.loadUrl(url);
+  }
+
+  private boolean isHttpRoom(Uri uri) {
+    if (uri == null || uri.getHost() == null) return false;
+    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+    return scheme.equals("http") || scheme.equals("https");
+  }
+
+  private boolean sameRoom(Uri uri) {
+    if (!isHttpRoom(uri) || roomOrigin == null) return false;
+    String scheme = uri.getScheme().toLowerCase(Locale.US);
+    String originScheme = roomOrigin.getScheme() == null ? "" : roomOrigin.getScheme().toLowerCase(Locale.US);
+    int port = uri.getPort() != -1 ? uri.getPort() : defaultPort(scheme);
+    int originPort = roomOrigin.getPort() != -1 ? roomOrigin.getPort() : defaultPort(originScheme);
+    return scheme.equals(originScheme)
+      && uri.getHost().equalsIgnoreCase(roomOrigin.getHost())
+      && port == originPort;
+  }
+
+  private int defaultPort(String scheme) {
+    return "https".equals(scheme) ? 443 : 80;
   }
 
   @Override

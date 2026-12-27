@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1798355292.8606853,
-    "seen": 1798355373.242712,
-    "ast_hash": "c7ae5943bd77d5a524f1959e268d2a85",
+    "mtime": 1798355701.7660835,
+    "seen": 1798355798.6977317,
+    "ast_hash": "bef5a8a941b384345fc4ffcd39c13371",
     "semantic_hash": ""
   },
   "scripts/pack-release.sh": {
@@ -222,27 +222,27 @@
     "semantic_hash": ""
   },
   ".github/workflows/apps.yml": {
-    "mtime": 1798355290.4846878,
-    "seen": 1798355373.2427044,
-    "ast_hash": "a65677620403c827e110fb26f7ebe527",
+    "mtime": 1798355695.1138752,
+    "seen": 1798355798.6977246,
+    "ast_hash": "5f8dab872a77b80f9ee3e38b63dc06a2",
     "semantic_hash": ""
   },
   ".github/workflows/deploy.yml": {
-    "mtime": 1798354790.9937508,
-    "seen": 1798354893.0737555,
-    "ast_hash": "d34c3891536848aa93be22f6d5704326",
+    "mtime": 1798355697.9179635,
+    "seen": 1798355798.6977303,
+    "ast_hash": "391d678c1a5834db6861f3e3d0048c80",
     "semantic_hash": ""
   },
   "apps/android/app/build.gradle": {
-    "mtime": 1798354775.389676,
-    "seen": 1798354893.073761,
-    "ast_hash": "354297d28f89f88853145f03a263c1fe",
+    "mtime": 1798355694.481855,
+    "seen": 1798355798.6977332,
+    "ast_hash": "cc85e3e3c764b1fee35cc2c46b8e31ae",
     "semantic_hash": ""
   },
   "apps/android/app/src/main/java/com/fubob/agentroom/MainActivity.java": {
-    "mtime": 1798355299.8766782,
-    "seen": 1798355373.2427146,
-    "ast_hash": "2857a9bedf1100e132f93db8fa258a46",
+    "mtime": 1798355693.9978397,
+    "seen": 1798355798.697734,
+    "ast_hash": "d2cb651ce60662ccfed35003d1e7c244",
     "semantic_hash": ""
   },
   "apps/android/build.gradle": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "apps/desktop/main.cjs": {
-    "mtime": 1798355281.5366986,
-    "seen": 1798355373.24272,
-    "ast_hash": "2679e2f9e91515527771bb8c814ed4f8",
+    "mtime": 1798355691.1217477,
+    "seen": 1798355798.6977398,
+    "ast_hash": "faeab05a6520571d3fb0b39ea17aa48b",
     "semantic_hash": ""
   },
   "apps/desktop/package.json": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "scripts/deploy-room.sh": {
-    "mtime": 1798355303.576675,
-    "seen": 1798355373.242736,
-    "ast_hash": "b976132832e57950ece097664f016578",
+    "mtime": 1798355697.0939376,
+    "seen": 1798355798.6977558,
+    "ast_hash": "865a396a25c1c57a9ac6dbd34877ee79",
     "semantic_hash": ""
   },
   "apps/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {

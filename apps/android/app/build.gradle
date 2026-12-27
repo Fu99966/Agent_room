@@ -12,9 +12,22 @@ android {
     versionCode 171
     versionName "1.7.1"
   }
+  signingConfigs {
+    release {
+      def store = System.getenv("ANDROID_KEYSTORE_FILE")
+      if (store) {
+        storeFile file(store)
+        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        keyAlias System.getenv("ANDROID_KEY_ALIAS")
+        keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+      }
+    }
+  }
   buildTypes {
     release {
       minifyEnabled false
+      debuggable false
+      signingConfig signingConfigs.release.storeFile ? signingConfigs.release : signingConfigs.debug
     }
   }
   compileOptions {

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Deploy this checkout to the room.fubob.com host over SSH.
 # Required environment:
-#   DEPLOY_HOST DEPLOY_USER DEPLOY_PATH DEPLOY_SSH_KEY
+#   DEPLOY_HOST DEPLOY_USER DEPLOY_PATH DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 bash "$ROOT/scripts/check-live-deploy.sh"
@@ -10,13 +10,16 @@ bash "$ROOT/scripts/check-live-deploy.sh"
 : "${DEPLOY_USER:?DEPLOY_USER is required}"
 : "${DEPLOY_PATH:?DEPLOY_PATH is required}"
 : "${DEPLOY_SSH_KEY:?DEPLOY_SSH_KEY is required}"
+: "${DEPLOY_KNOWN_HOSTS:?DEPLOY_KNOWN_HOSTS is required}"
 
 key="$(mktemp)"
-trap 'rm -f "$key"' EXIT
+known="$(mktemp)"
+trap 'rm -f "$key" "$known"' EXIT
 printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
-chmod 600 "$key"
+printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known"
+chmod 600 "$key" "$known"
 
-ssh_opts=(-i "$key" -o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes)
+ssh_opts=(-i "$key" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
 remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 
 ssh "${ssh_opts[@]}" "$remote" "mkdir -p '$DEPLOY_PATH'"
