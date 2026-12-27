@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "apps/android/app/src/main/java/com/fubob/agentroom/MainActivity.java": {
-    "mtime": 1798356090.9972217,
-    "seen": 1798356174.1511424,
-    "ast_hash": "321edd5c35e6476a565c469b6bc022cf",
+    "mtime": 1798356394.7997456,
+    "seen": 1798356412.1059625,
+    "ast_hash": "88ac8d4db8bfe2fcfdbccefdadab06e4",
     "semantic_hash": ""
   },
   "apps/android/build.gradle": {
