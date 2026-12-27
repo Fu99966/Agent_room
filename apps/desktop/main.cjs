@@ -2,7 +2,6 @@ const { app, BrowserWindow, dialog } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const http = require('http');
-const net = require('net');
 const path = require('path');
 
 const START_PORT = Number(process.env.AIWS_PORT || 4300);
@@ -64,26 +63,17 @@ function probeRoom(port) {
   });
 }
 
-function portFree(port) {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.once('error', () => resolve(false));
-    server.once('listening', () => server.close(() => resolve(true)));
-    server.listen(port, '127.0.0.1');
-  });
-}
-
-async function choosePort(startPort) {
-  if (await probeRoom(startPort)) return startPort;
+async function findExistingRoom(startPort) {
   for (let port = startPort; port < startPort + 20; port++) {
-    if (await portFree(port)) return port;
+    if (await probeRoom(port)) return port;
   }
-  throw new Error('没有可用端口');
+  return 0;
 }
 
-async function waitForRoom(port, tries = 60) {
+async function waitForRoom(startPort, tries = 60) {
   for (let i = 0; i < tries; i++) {
-    if (await probeRoom(port)) return;
+    const port = await findExistingRoom(startPort);
+    if (port) return port;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error('房间没有启动');
@@ -155,9 +145,9 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     try {
-      roomPort = await choosePort(START_PORT);
-      startRoom(roomPort);
-      await waitForRoom(roomPort);
+      const existing = await findExistingRoom(START_PORT);
+      startRoom(existing || START_PORT);
+      roomPort = await waitForRoom(START_PORT);
       createWindow();
     } catch (err) {
       stopRoom();

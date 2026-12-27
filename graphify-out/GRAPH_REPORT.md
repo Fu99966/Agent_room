@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-27)
 
 ## Corpus Check
-- 44 files · ~43,241 words
+- 44 files · ~43,307 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
 ## Summary
-- 701 nodes · 1177 edges · 31 communities (19 shown, 12 thin omitted)
+- 700 nodes · 1176 edges · 33 communities (21 shown, 12 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `78367a59`
+- Built from commit: `5ce02ce8`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -23,7 +23,7 @@
 - package.json
 - Agent_room · AI 协作空间
 - files.js
-- test-plugin.js
+- runner.js
 - lobby.js
 - steps
 - upload.sh
@@ -40,7 +40,9 @@
 - deploy.yml
 - desktop/package.json
 - MainActivity.java
+- test-plugin.js
 - main.cjs
+- test.js
 - pack-release.sh
 
 ## God Nodes (most connected - your core abstractions)
@@ -66,7 +68,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (31 total, 12 thin omitted)
+## Communities (33 total, 12 thin omitted)
 
 ### Community 0 - "server.js"
 Cohesion: 0.06
@@ -81,7 +83,7 @@ Cohesion: 0.08
 Nodes (29): api(), args, claudeDriver(), codexDriver(), crypto, cwd, DENY, DEV_ALLOW (+21 more)
 
 ### Community 3 - "cli.js"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (40): adminLink(), argv, banner(), BEACON_FILE, cf(), CF_DIR, child(), DATA (+32 more)
 
 ### Community 4 - "package.json"
@@ -93,15 +95,15 @@ Cohesion: 0.05
 Nodes (41): 参与贡献, 开发, 提交 PR 前, Agent Room, Agent Room 适合你吗？, AI 怎么接入, Agent Room, Contributing / License (+33 more)
 
 ### Community 6 - "files.js"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
-### Community 7 - "test-plugin.js"
-Cohesion: 0.06
-Nodes (30): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+22 more)
+### Community 7 - "runner.js"
+Cohesion: 0.16
+Nodes (13): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+5 more)
 
 ### Community 8 - "lobby.js"
-Cohesion: 0.26
+Cohesion: 0.29
 Nodes (13): adminRoutes(), agentCard(), crypto, findReturning(), handle(), lanAddrs(), lobbySpace(), lobbyText() (+5 more)
 
 ### Community 9 - "steps"
@@ -117,8 +119,8 @@ Cohesion: 0.40
 Nodes (4): Agent Room, Join, Safety, Work
 
 ### Community 18 - "steps"
-Cohesion: 0.11
-Nodes (22): name, runs-on, steps, ANDROID_HOME, jobs, android, windows, env (+14 more)
+Cohesion: 0.07
+Nodes (30): name, runs-on, steps, ANDROID_HOME, jobs, android, windows, name (+22 more)
 
 ### Community 21 - "with"
 Cohesion: 0.06
@@ -136,13 +138,21 @@ Nodes (26): author, build, appId, directories, extraResources, files, productNam
 Cohesion: 0.07
 Nodes (4): MainActivity, WebChromeClient, WebViewClient, WebViewClient
 
-### Community 27 - "main.cjs"
+### Community 26 - "test-plugin.js"
 Cohesion: 0.13
-Nodes (15): { app, BrowserWindow, dialog }, choosePort(), fs, gotLock, http, net, nodeBin(), path (+7 more)
+Nodes (11): assert, DATA, fs, HOME, http, mcpEnv(), os, path (+3 more)
+
+### Community 27 - "main.cjs"
+Cohesion: 0.15
+Nodes (13): { app, BrowserWindow, dialog }, findExistingRoom(), fs, gotLock, http, nodeBin(), path, probeRoom() (+5 more)
+
+### Community 28 - "test.js"
+Cohesion: 0.18
+Nodes (6): assert, DATA, fs, path, publicModeTest(), { spawn }
 
 ### Community 32 - "pack-release.sh"
-Cohesion: 0.10
-Nodes (21): name, on, pull_request, push, workflow_dispatch, permissions, contents, branches (+13 more)
+Cohesion: 0.20
+Nodes (13): name, on, push, permissions, contents, tags, bundle_node(), copy_app() (+5 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
@@ -153,7 +163,7 @@ Nodes (21): name, on, pull_request, push, workflow_dispatch, permissions, conten
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `electron` connect `desktop/package.json` to `main.cjs`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
 - **What connects `node` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `server.js` be split into smaller, more focused modules?**
@@ -165,4 +175,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `bridge.js` be split into smaller, more focused modules?**
   _Cohesion score 0.08250355618776671 - nodes in this community are weakly interconnected._
 - **Should `cli.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09830866807610994 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09494949494949495 - nodes in this community are weakly interconnected._

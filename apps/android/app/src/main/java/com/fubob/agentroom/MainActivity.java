@@ -61,6 +61,12 @@ public class MainActivity extends Activity {
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         return !sameRoom(request.getUrl());
       }
+
+      @Override
+      public void onPageFinished(WebView view, String url) {
+        Uri loaded = Uri.parse(url);
+        if (sameRoom(loaded)) roomOrigin = loaded;
+      }
     });
 
     room.setWebChromeClient(new WebChromeClient() {
@@ -193,13 +199,13 @@ public class MainActivity extends Activity {
 
   private boolean sameRoom(Uri uri) {
     if (!isHttpRoom(uri) || roomOrigin == null) return false;
+    if (!uri.getHost().equalsIgnoreCase(roomOrigin.getHost())) return false;
     String scheme = uri.getScheme().toLowerCase(Locale.US);
     String originScheme = roomOrigin.getScheme() == null ? "" : roomOrigin.getScheme().toLowerCase(Locale.US);
+    if (originScheme.equals("http") && scheme.equals("https")) return true;
     int port = uri.getPort() != -1 ? uri.getPort() : defaultPort(scheme);
     int originPort = roomOrigin.getPort() != -1 ? roomOrigin.getPort() : defaultPort(originScheme);
-    return scheme.equals(originScheme)
-      && uri.getHost().equalsIgnoreCase(roomOrigin.getHost())
-      && port == originPort;
+    return scheme.equals(originScheme) && port == originPort;
   }
 
   private int defaultPort(String scheme) {

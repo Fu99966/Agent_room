@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1798355701.7660835,
-    "seen": 1798355798.6977317,
-    "ast_hash": "bef5a8a941b384345fc4ffcd39c13371",
+    "mtime": 1798356093.3412466,
+    "seen": 1798356174.151139,
+    "ast_hash": "d763c1e8e8127d0961bc1a14b71cc426",
     "semantic_hash": ""
   },
   "scripts/pack-release.sh": {
@@ -234,15 +234,15 @@
     "semantic_hash": ""
   },
   "apps/android/app/build.gradle": {
-    "mtime": 1798355694.481855,
-    "seen": 1798355798.6977332,
-    "ast_hash": "cc85e3e3c764b1fee35cc2c46b8e31ae",
+    "mtime": 1798356091.5492275,
+    "seen": 1798356174.1511412,
+    "ast_hash": "9303746d69165635c29d26e178687b3a",
     "semantic_hash": ""
   },
   "apps/android/app/src/main/java/com/fubob/agentroom/MainActivity.java": {
-    "mtime": 1798355693.9978397,
-    "seen": 1798355798.697734,
-    "ast_hash": "d2cb651ce60662ccfed35003d1e7c244",
+    "mtime": 1798356090.9972217,
+    "seen": 1798356174.1511424,
+    "ast_hash": "321edd5c35e6476a565c469b6bc022cf",
     "semantic_hash": ""
   },
   "apps/android/build.gradle": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "apps/desktop/main.cjs": {
-    "mtime": 1798355691.1217477,
-    "seen": 1798355798.6977398,
-    "ast_hash": "faeab05a6520571d3fb0b39ea17aa48b",
+    "mtime": 1798356097.0092854,
+    "seen": 1798356174.1511476,
+    "ast_hash": "4a6b0428b66873d65f48297a1904b9be",
     "semantic_hash": ""
   },
   "apps/desktop/package.json": {

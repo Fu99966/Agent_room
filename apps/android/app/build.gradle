@@ -27,6 +27,10 @@ android {
     release {
       minifyEnabled false
       debuggable false
+      def requireReleaseKey = System.getenv("ANDROID_REQUIRE_RELEASE_KEYSTORE") == "1"
+      if (requireReleaseKey && !signingConfigs.release.storeFile) {
+        throw new GradleException("ANDROID_KEYSTORE_FILE is required for a published release APK")
+      }
       signingConfig signingConfigs.release.storeFile ? signingConfigs.release : signingConfigs.debug
     }
   }
