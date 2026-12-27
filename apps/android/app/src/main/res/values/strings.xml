@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">Agent Room</string>
+  <string name="address_hint">http://192.168.1.8:4300</string>
+  <string name="open_room">进入房间</string>
+  <string name="help">填写你自己电脑上 Agent Room 显示的地址。下载安装后直接使用，不用打开网站。</string>
+</resources>

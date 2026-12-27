@@ -1,0 +1,45 @@
+{
+  "name": "agent-room-desktop",
+  "version": "1.7.1",
+  "private": true,
+  "description": "Agent Room desktop app. Starts the local room and opens it in a window.",
+  "main": "main.cjs",
+  "author": "Fu99966",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "build": {
+    "appId": "com.fubob.agentroom",
+    "productName": "Agent Room",
+    "directories": {
+      "output": "../../dist-desktop"
+    },
+    "files": [
+      "main.cjs"
+    ],
+    "extraResources": [
+      { "from": "../../cli.js", "to": "room/cli.js" },
+      { "from": "../../server.js", "to": "room/server.js" },
+      { "from": "../../files.js", "to": "room/files.js" },
+      { "from": "../../lobby.js", "to": "room/lobby.js" },
+      { "from": "../../package.json", "to": "room/package.json" },
+      { "from": "../../public", "to": "room/public" },
+      { "from": "../../skills", "to": "room/skills" },
+      { "from": "../../plugin", "to": "room/plugin" },
+      { "from": "runtime", "to": "runtime" }
+    ],
+    "win": {
+      "icon": "icon.ico",
+      "target": [
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "artifactName": "Agent-Room-${version}-win-x64.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  }
+}

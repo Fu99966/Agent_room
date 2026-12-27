@@ -7,6 +7,12 @@ data/
 .DS_Store
 node_modules/
 dist-release/
+dist-desktop/
+apps/desktop/runtime/
+apps/android/.gradle/
+apps/android/app/build/
+apps/android/build/
+apps/android/local.properties
 
 # Graphify：图和报告可以提交（团队共用），缓存不提交
 graphify-out/cache/

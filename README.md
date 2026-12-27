@@ -38,11 +38,13 @@
 
 ## 快速开始
 
-**1 · 下载。** 打开 **[GitHub Releases](https://github.com/Fu99966/Agent_room/releases)**，按系统下载：
+**1 · 下载。** 打开 **[GitHub Releases](https://github.com/Fu99966/Agent_room/releases)**，按系统下载。Windows 和 Android 用安装包，打开就能用，不用访问网站：
 
+- Windows 应用：`Agent-Room-*-win-x64.exe`
+- Android 应用：`Agent-Room-android.apk`
 - macOS Apple 芯片：`Agent-Room-*-darwin-arm64.zip`
 - macOS Intel：`Agent-Room-*-darwin-x64.zip`
-- Windows：`Agent-Room-*-win-x64.zip`
+- Windows 便携包：`Agent-Room-*-win-x64.zip`
 - Linux：`Agent-Room-*-linux-x64.zip` 或 `Agent-Room-*-linux-arm64.zip`
 
 这些便携包已经带好 Node.js。若还没有对应安装包，下载 [main 分支压缩包](https://github.com/Fu99966/Agent_room/archive/refs/heads/main.zip)，并先安装 [Node.js 18 或更新版本](https://nodejs.org/)。
@@ -64,7 +66,9 @@ npm start
 **2 · 启动。** 解压到任意文件夹，然后：
 
 - **macOS**：双击 `启动 Agent_room.command`。第一次若被拦截，右键该文件，选「打开」。
-- **Windows**：双击 `启动 Agent_room.bat`。
+- **Windows 应用**：双击 `Agent-Room-*-win-x64.exe`。它会在这台电脑上启动房间，并打开窗口。
+- **Windows 便携包**：双击 `启动 Agent_room.bat`。
+- **Android**：安装 APK。打开后填写 Windows 应用或电脑上显示的房间地址，例如 `http://192.168.1.8:4300`。
 - **Linux**：在解压目录执行 `./start-agent-room.sh`。
 
 启动后会自动打开本机管理员页面。第一次使用先创建一个空间。
