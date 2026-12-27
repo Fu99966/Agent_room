@@ -4,9 +4,10 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 
-const PORT = Number(process.env.AIWS_PORT || 4300);
+const START_PORT = Number(process.env.AIWS_PORT || 4300);
 let child = null;
 let win = null;
+let roomPort = START_PORT;
 
 function roomRoot() {
   if (app.isPackaged) return path.join(process.resourcesPath, 'room');
@@ -21,22 +22,56 @@ function nodeBin() {
   return process.env.AGENT_ROOM_NODE || 'node';
 }
 
-function waitForRoom(url, tries = 40) {
-  return new Promise((resolve, reject) => {
-    const attempt = (left) => {
-      const req = http.get(url, (res) => {
-        res.resume();
-        if (res.statusCode && res.statusCode < 500) resolve();
-        else if (left <= 0) reject(new Error('房间没有启动'));
-        else setTimeout(() => attempt(left - 1), 250);
+function probeRoom(port) {
+  return new Promise((resolve) => {
+    const req = http.get({
+      hostname: '127.0.0.1',
+      port,
+      path: '/',
+      headers: { accept: 'text/html' },
+    }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (chunk) => {
+        body += chunk;
+        if (body.length > 20000) res.destroy();
       });
-      req.on('error', () => {
-        if (left <= 0) reject(new Error('房间没有启动'));
-        else setTimeout(() => attempt(left - 1), 250);
+      res.on('end', () => {
+        resolve(Boolean(res.statusCode && res.statusCode < 500 && body.includes('AI 协作空间')));
       });
-    };
-    attempt(tries);
+    });
+    req.on('error', () => resolve(false));
+    req.setTimeout(1000, () => {
+      req.destroy();
+      resolve(false);
+    });
   });
+}
+
+async function findRoomPort(startPort, tries = 60) {
+  for (let i = 0; i < tries; i++) {
+    for (let port = startPort; port < startPort + 20; port++) {
+      if (await probeRoom(port)) return port;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error('房间没有启动');
+}
+
+function stopRoom() {
+  app.isQuiting = true;
+  if (!child) return;
+  const pid = child.pid;
+  child = null;
+  if (!pid) return;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/pid', String(pid), '/T', '/F'], {
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+    return;
+  }
+  try { process.kill(pid, 'SIGTERM'); } catch { }
 }
 
 function startRoom() {
@@ -44,12 +79,12 @@ function startRoom() {
   const data = path.join(app.getPath('userData'), 'data');
   fs.mkdirSync(data, { recursive: true });
   const log = fs.openSync(path.join(data, 'desktop.log'), 'a');
-  child = spawn(nodeBin(), [path.join(root, 'cli.js'), '--no-open', '--port', String(PORT)], {
+  child = spawn(nodeBin(), [path.join(root, 'cli.js'), '--no-open', '--port', String(START_PORT)], {
     cwd: root,
     env: {
       ...process.env,
       AIWS_DATA: data,
-      AIWS_PORT: String(PORT),
+      AIWS_PORT: String(START_PORT),
     },
     stdio: ['ignore', log, log],
     windowsHide: true,
@@ -73,22 +108,38 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
-  win.loadURL(`http://127.0.0.1:${PORT}/`);
+  win.loadURL(`http://127.0.0.1:${roomPort}/`);
 }
 
-app.whenReady().then(async () => {
-  try {
-    startRoom();
-    await waitForRoom(`http://127.0.0.1:${PORT}/`);
-    createWindow();
-  } catch (err) {
-    dialog.showErrorBox('Agent Room', String(err.message || err));
-    app.quit();
-  }
-});
-
-app.on('window-all-closed', () => {
-  app.isQuiting = true;
-  if (child) child.kill();
+const gotLock = app.requestSingleInstanceLock();
+if (!gotLock) {
   app.quit();
-});
+} else {
+  app.on('second-instance', () => {
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.show();
+    win.focus();
+  });
+
+  app.whenReady().then(async () => {
+    try {
+      startRoom();
+      roomPort = await findRoomPort(START_PORT);
+      createWindow();
+    } catch (err) {
+      stopRoom();
+      dialog.showErrorBox('Agent Room', String(err.message || err));
+      app.quit();
+    }
+  });
+
+  app.on('before-quit', () => {
+    stopRoom();
+  });
+
+  app.on('window-all-closed', () => {
+    stopRoom();
+    app.quit();
+  });
+}

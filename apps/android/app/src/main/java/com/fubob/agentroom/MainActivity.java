@@ -2,9 +2,26 @@ package com.fubob.agentroom;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.DownloadManager;
+import android.Manifest;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.Message;
 import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.URLUtil;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -12,11 +29,14 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.Toast;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
+  private static final int FILE_CHOOSER = 1;
   private LinearLayout connectPane;
   private WebView room;
   private EditText address;
+  private ValueCallback<Uri[]> filePathCallback;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -31,7 +51,113 @@ public class MainActivity extends Activity {
     WebSettings settings = room.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
-    room.setWebViewClient(new WebViewClient());
+    settings.setSupportMultipleWindows(true);
+    settings.setJavaScriptCanOpenWindowsAutomatically(true);
+    CookieManager.getInstance().setAcceptCookie(true);
+
+    room.setWebViewClient(new WebViewClient() {
+      @Override
+      public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+        Uri uri = request.getUrl();
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.US);
+        if (scheme.equals("http") || scheme.equals("https")) return false;
+        try {
+          startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (ActivityNotFoundException ignored) {
+        }
+        return true;
+      }
+    });
+
+    room.setWebChromeClient(new WebChromeClient() {
+      @Override
+      public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+        new AlertDialog.Builder(MainActivity.this)
+          .setMessage(message)
+          .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm())
+          .setOnCancelListener(dialog -> result.cancel())
+          .show();
+        return true;
+      }
+
+      @Override
+      public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+        new AlertDialog.Builder(MainActivity.this)
+          .setMessage(message)
+          .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm())
+          .setNegativeButton(android.R.string.cancel, (dialog, which) -> result.cancel())
+          .setOnCancelListener(dialog -> result.cancel())
+          .show();
+        return true;
+      }
+
+      @Override
+      public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, JsPromptResult result) {
+        final EditText input = new EditText(MainActivity.this);
+        input.setText(defaultValue == null ? "" : defaultValue);
+        new AlertDialog.Builder(MainActivity.this)
+          .setMessage(message)
+          .setView(input)
+          .setPositiveButton(android.R.string.ok, (dialog, which) -> result.confirm(input.getText().toString()))
+          .setNegativeButton(android.R.string.cancel, (dialog, which) -> result.cancel())
+          .setOnCancelListener(dialog -> result.cancel())
+          .show();
+        return true;
+      }
+
+      @Override
+      public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback, FileChooserParams params) {
+        if (filePathCallback != null) filePathCallback.onReceiveValue(null);
+        filePathCallback = callback;
+        try {
+          startActivityForResult(params.createIntent(), FILE_CHOOSER);
+        } catch (ActivityNotFoundException err) {
+          filePathCallback = null;
+          Toast.makeText(MainActivity.this, "无法打开文件选择", Toast.LENGTH_SHORT).show();
+          return false;
+        }
+        return true;
+      }
+
+      @Override
+      public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+        WebView popup = new WebView(view.getContext());
+        popup.setWebViewClient(new WebViewClient() {
+          @Override
+          public boolean shouldOverrideUrlLoading(WebView popupView, WebResourceRequest request) {
+            view.loadUrl(request.getUrl().toString());
+            return true;
+          }
+        });
+        WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+        transport.setWebView(popup);
+        resultMsg.sendToTarget();
+        return true;
+      }
+    });
+
+    room.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+      try {
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+        request.setMimeType(mimeType);
+        String cookies = CookieManager.getInstance().getCookie(url);
+        if (cookies != null) request.addRequestHeader("cookie", cookies);
+        request.addRequestHeader("User-Agent", userAgent);
+        request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        String filename = URLUtil.guessFileName(url, contentDisposition, mimeType);
+        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        manager.enqueue(request);
+        Toast.makeText(this, "正在下载 " + filename, Toast.LENGTH_SHORT).show();
+      } catch (Exception err) {
+        Toast.makeText(this, "下载失败", Toast.LENGTH_SHORT).show();
+      }
+    });
+
+    if (Build.VERSION.SDK_INT <= 28
+        && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+      requestPermissions(new String[] { Manifest.permission.WRITE_EXTERNAL_STORAGE }, 2);
+    }
 
     SharedPreferences prefs = getSharedPreferences("agent-room", MODE_PRIVATE);
     address.setText(prefs.getString("roomAddress", ""));
@@ -45,13 +171,30 @@ public class MainActivity extends Activity {
       Toast.makeText(this, "请填写房间地址", Toast.LENGTH_SHORT).show();
       return;
     }
-    if (!url.startsWith("http://") && !url.startsWith("https://")) {
+    String lower = url.toLowerCase(Locale.US);
+    if (!lower.startsWith("http://") && !lower.startsWith("https://")) {
       url = "http://" + url;
     }
     prefs.edit().putString("roomAddress", url).apply();
     connectPane.setVisibility(View.GONE);
     room.setVisibility(View.VISIBLE);
     room.loadUrl(url);
+  }
+
+  @Override
+  protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+    if (requestCode == FILE_CHOOSER) {
+      Uri[] results = null;
+      if (resultCode == RESULT_OK) {
+        results = WebChromeClient.FileChooserParams.parseResult(resultCode, data);
+      }
+      if (filePathCallback != null) {
+        filePathCallback.onReceiveValue(results);
+        filePathCallback = null;
+      }
+      return;
+    }
+    super.onActivityResult(requestCode, resultCode, data);
   }
 
   @Override

@@ -30,5 +30,20 @@ tar -C "$ROOT" -czf - \
   cli.js server.js files.js lobby.js package.json LICENSE public skills plugin \
   | ssh "${ssh_opts[@]}" "$remote" "tar -xzf - -C '$DEPLOY_PATH'"
 
-ssh "${ssh_opts[@]}" "$remote" "cd '$DEPLOY_PATH' && (command -v systemctl >/dev/null && systemctl --user restart agent-room || (pkill -f 'node cli.js' || true; nohup node cli.js --no-open --public >/tmp/agent-room-deploy.log 2>&1 &))"
+ssh "${ssh_opts[@]}" "$remote" "cd $(printf '%q' "$DEPLOY_PATH") && bash -s" <<'REMOTE'
+set -euo pipefail
+if command -v systemctl >/dev/null && systemctl --user restart agent-room; then
+  echo "Restarted systemd user service agent-room"
+  exit 0
+fi
+# Match the room process by exact argv so this SSH shell is not killed.
+pids="$(ps -eo pid=,args= | awk '$2 ~ /(^|\/)node$/ && $3 ~ /(^|\/)cli\.js$/ { print $1 }')"
+if [ -n "${pids}" ]; then
+  # shellcheck disable=SC2086
+  kill ${pids} || true
+  sleep 1
+fi
+nohup node cli.js --no-open --public >/tmp/agent-room-deploy.log 2>&1 &
+echo $! >/tmp/agent-room.pid
+REMOTE
 echo "Deployed to ${remote}:${DEPLOY_PATH}"

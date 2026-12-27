@@ -40,7 +40,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(...a);
 
 function child(cmd, args, o = {}) {
-  const c = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...o });
+  const c = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...o });
   kids.add(c);
   c.on('exit', () => kids.delete(c));
   c.on('error', () => kids.delete(c));
@@ -73,7 +73,7 @@ async function ensureServer() {
   const start = () => {
     fs.mkdirSync(DATA, { recursive: true });
     const out = fs.openSync(path.join(DATA, 'server.log'), 'a');
-    const c = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, AIWS_PORT: String(PORT), AIWS_DATA: DATA, AIWS_PUBLIC: PUBLIC ? '1' : '', AIWS_BASE: DOMAIN?.path || '' }, stdio: ['ignore', out, out] });
+    const c = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, AIWS_PORT: String(PORT), AIWS_DATA: DATA, AIWS_PUBLIC: PUBLIC ? '1' : '', AIWS_BASE: DOMAIN?.path || '' }, stdio: ['ignore', out, out], windowsHide: true });
     kids.add(c);
     c.on('exit', code => { kids.delete(c); if (!stopping) { log(`⚠ 服务意外退出（code=${code}），3 秒后自动重启。日志：${path.join(DATA, 'server.log')}`); setTimeout(start, 3000); } });
   };
