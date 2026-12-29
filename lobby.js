@@ -24,9 +24,10 @@ module.exports = function lobby(ctx) {
   const socketIp = req => String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const loopbackIp = ip => /^(127\.|::1$)/.test(ip);
   // 公网模式下只信任本机反代写入的访客地址。
-  // cf-connecting-ip 只有同时带 cf-ray 才可信；X-Forwarded-For 取最后一段，避免客户端自己填的前缀。
+  // 普通反代会原样转发客户端自己填的 cf-ray / cf-connecting-ip，所以只有 Cloudflare 隧道模式才信它们。
+  // 其余情况用 X-Forwarded-For 的最后一段，也就是本机反代追加的地址。
   const forwardedIp = req => {
-    if (req.headers['cf-ray'] && req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
+    if (process.env.AIWS_TRUST_CF === '1' && req.headers['cf-ray'] && req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
     if (req.headers['x-forwarded-for']) {
       const hops = String(req.headers['x-forwarded-for']).split(',').map(s => s.trim()).filter(Boolean);
       return hops.length ? hops[hops.length - 1] : '';

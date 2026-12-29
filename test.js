@@ -367,7 +367,7 @@ async function publicModeTest(base) {
   const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, AIWS_PORT: P, AIWS_DATA: D, AIWS_PUBLIC: '1', AIWS_BASE: base } });
   try {
     await new Promise(r => srv.stdout.once('data', r));
-    const U = `http://localhost:${P}`, cfh = { 'cf-connecting-ip': '203.0.113.7', 'cf-ray': 'test-ray', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'room.example.com' };
+    const U = `http://localhost:${P}`, cfh = { 'cf-connecting-ip': '203.0.113.7', 'cf-ray': 'test-ray', 'x-forwarded-for': '203.0.113.7', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'room.example.com' };
     const viaCf = (u, o = {}) => fetch(U + base + u, { ...o, redirect: 'manual', headers: { ...cfh, ...(o.headers || {}) } });
     assert.equal((await viaCf('/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' })).status, 403, '公网访客不能建空间');
     const bareProxyStatus = await new Promise((resolve, reject) => {
@@ -402,7 +402,7 @@ async function publicModeTest(base) {
     }
     for (let i = 0; i < 3; i++) assert.equal((await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'bot' + i }) })).status, 201);
     assert.equal((await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"bot9"}' })).status, 429, '同一来源敲门有上限');
-    const other = await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.2' }, body: '{"name":"x"}' });
+    const other = await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.2' }, body: '{"name":"x"}' });
     assert.equal(other.status, 201, '别的来源不受影响');
     const proxied = (ip, pathName, method = 'GET', body) => new Promise((resolve, reject) => {
       const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + pathName, method, headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } }, res => {
@@ -429,5 +429,15 @@ async function publicModeTest(base) {
       req.end(JSON.stringify({ name: 'same-name' }));
     });
     assert.notEqual(forgedCf.ticket, first.ticket, '没有 cf-ray 的 cf-connecting-ip 不能冒充别的访客');
+    const forgedRay = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/knock', method: 'POST', headers: { 'content-type': 'application/json', 'cf-ray': 'forged', 'cf-connecting-ip': '198.51.100.8', 'x-forwarded-for': '198.51.100.77' } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve(JSON.parse(text)));
+      });
+      req.on('error', reject);
+      req.end(JSON.stringify({ name: 'same-name' }));
+    });
+    assert.notEqual(forgedRay.ticket, first.ticket, '普通反代上客户端自己填的 cf-ray 和 cf-connecting-ip 不能冒充别的访客');
   } finally { srv.kill(); await new Promise(r => setTimeout(r, 300)); fs.rmSync(D, { recursive: true, force: true }); }
 }

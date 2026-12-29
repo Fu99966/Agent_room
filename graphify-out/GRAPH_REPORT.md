@@ -1,7 +1,7 @@
 # Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~45,148 words
+- 44 files · ~45,276 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `6103e46d`
+- Built from commit: `8245fc8e`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -48,10 +48,10 @@
 ## God Nodes (most connected - your core abstractions)
 1. `api()` - 37 edges
 2. `enter()` - 17 edges
-3. `esc()` - 16 edges
-4. `MainActivity` - 16 edges
-5. `toast()` - 12 edges
-6. `now()` - 12 edges
+3. `MainActivity` - 16 edges
+4. `esc()` - 16 edges
+5. `now()` - 12 edges
+6. `toast()` - 12 edges
 7. `with` - 12 edges
 8. `log()` - 11 edges
 9. `openDetail()` - 11 edges

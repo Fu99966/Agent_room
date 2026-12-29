@@ -374,7 +374,17 @@ function mayCreateSpace(req, b) {
 
 // 令牌猜测限流：同一来源 10 分钟内认证失败 30 次就暂时拒绝
 const authFails = new Map();
-const clientIp = req => String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+const clientIp = req => {
+  const peer = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (process.env.AIWS_PUBLIC === '1' && /^(127\.|::1$)/.test(peer)) {
+    if (process.env.AIWS_TRUST_CF === '1' && req.headers['cf-ray'] && req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
+    if (req.headers['x-forwarded-for']) {
+      const hops = String(req.headers['x-forwarded-for']).split(',').map(s => s.trim()).filter(Boolean);
+      if (hops.length) return hops[hops.length - 1];
+    }
+  }
+  return peer;
+};
 function tooManyFails(req) { const f = authFails.get(clientIp(req)); return !!f && f.n >= 30 && now() - f.at < 600000; }
 function noteFail(req) {
   const ip = clientIp(req), f = authFails.get(ip);
