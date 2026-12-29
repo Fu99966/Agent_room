@@ -63,7 +63,8 @@ function route() {
   const saved = store.get(sid);
   if (saved) { tok = saved.token; return enter(); }
   if (invite) return joinPage(invite);
-  show('home'); toast('这个浏览器还没登录这个空间：请用你的「登录链接」打开，或用邀请链接加入');
+  home();
+  toast('这个浏览器还没登录这个空间：请用你的「登录链接」打开，或用邀请链接加入');
 }
 
 function home() {
@@ -75,12 +76,12 @@ function home() {
     if (askOwner) {
       f.classList.remove('hidden');
       $('#enterForm').classList.add('hidden');
-      if (!f.localOwner) f.insertAdjacentHTML('afterbegin', '<label>本机主人凭证<input name="localOwner" type="password" required autocomplete="off" placeholder="启动时打印的 #owner= 或 data/local-owner" /></label>');
+      if (!f.localOwner) f.insertAdjacentHTML('afterbegin', '<label>本机主人凭证<input name="localOwner" type="password" autocomplete="off" placeholder="data/local-owner 里的凭证" /></label>');
     }
     if (h.hostKey) {
       f.classList.remove('hidden');
       $('#enterForm').classList.add('hidden');
-      if (!f.hostKey) f.insertAdjacentHTML('afterbegin', '<label>主机口令<input name="hostKey" type="password" required autocomplete="off" /></label>');
+      if (!f.hostKey) f.insertAdjacentHTML('afterbegin', '<label>主机口令<input name="hostKey" type="password" autocomplete="off" placeholder="和本机主人凭证填一个即可" /></label>');
     } else if (!askOwner) { f.classList.add('hidden'); $('#enterForm').classList.remove('hidden'); } // 别的设备：只能进已有空间
   }).catch(() => {});
   const list = Object.entries(store.all());
@@ -102,6 +103,8 @@ $('#createForm').onsubmit = async e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   if (f.localOwner) sessionStorage.setItem('aiws-owner', f.localOwner.trim());
+  const form = $('#createForm');
+  if ((form.localOwner || form.hostKey) && !localOwner() && !(f.hostKey || '').trim()) return toast('请填写本机主人凭证或主机口令');
   try {
     const r = await call('POST', `${BASE}/api/spaces`, f, { ...ownerHeaders(), ...(f.hostKey ? { 'x-host-key': f.hostKey } : {}) });
     store.set(r.spaceId, { token: r.token, name: f.name, role: 'admin' });

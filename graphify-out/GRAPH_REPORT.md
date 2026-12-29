@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~45,276 words
+- 44 files · ~45,317 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
 ## Summary
-- 719 nodes · 1210 edges · 33 communities (21 shown, 12 thin omitted)
+- 719 nodes · 1208 edges · 33 communities (21 shown, 12 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 29 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8245fc8e`
+- Built from commit: `ce5a6b0b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -48,10 +48,10 @@
 ## God Nodes (most connected - your core abstractions)
 1. `api()` - 37 edges
 2. `enter()` - 17 edges
-3. `MainActivity` - 16 edges
-4. `esc()` - 16 edges
-5. `now()` - 12 edges
-6. `toast()` - 12 edges
+3. `esc()` - 16 edges
+4. `MainActivity` - 16 edges
+5. `toast()` - 12 edges
+6. `now()` - 12 edges
 7. `with` - 12 edges
 8. `log()` - 11 edges
 9. `openDetail()` - 11 edges
@@ -171,8 +171,8 @@ _Questions this graph is uniquely positioned to answer:_
 - **Why does `agentCard()` connect `lobby.js` to `package.json`?**
   _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09435028248587571 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09378531073446328 - nodes in this community are weakly interconnected._
 - **Should `bridge.js` be split into smaller, more focused modules?**
   _Cohesion score 0.08250355618776671 - nodes in this community are weakly interconnected._
 - **Should `cli.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09042553191489362 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08953900709219859 - nodes in this community are weakly interconnected._

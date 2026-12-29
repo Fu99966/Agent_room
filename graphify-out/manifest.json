@@ -1,8 +1,8 @@
 {
   "cli.js": {
-    "mtime": 1798529170.6338465,
-    "seen": 1798529241.2437828,
-    "ast_hash": "00d1f5c6a50586c8f4af471696915cc0",
+    "mtime": 1798529526.3328884,
+    "seen": 1798529596.717157,
+    "ast_hash": "37d61fd6765ee33329061d1687fecf4e",
     "semantic_hash": ""
   },
   "files.js": {
@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "public/app.js": {
-    "mtime": 1798529048.489088,
-    "seen": 1798529123.895719,
-    "ast_hash": "5e939acf819cc747c39d12719a49c85d",
+    "mtime": 1798529524.9728749,
+    "seen": 1798529596.7171736,
+    "ast_hash": "c801b97c16164c8f4044edb0a542dc49",
     "semantic_hash": ""
   },
   "public/bridge.js": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "server.js": {
-    "mtime": 1798529170.857848,
-    "seen": 1798529241.243813,
-    "ast_hash": "17522b04f2515d23796cc8c15c873b5c",
+    "mtime": 1798529526.8288932,
+    "seen": 1798529596.71719,
+    "ast_hash": "319d249a4d360c86bf25e09c814fb4c0",
     "semantic_hash": ""
   },
   "share.sh": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "SECURITY.md": {
-    "mtime": 1798529173.7778683,
-    "seen": 1798529241.2438397,
-    "ast_hash": "0b48771e992ad1c176f7e5711cd939d0",
+    "mtime": 1798529530.168926,
+    "seen": 1798529596.7172186,
+    "ast_hash": "5eab31f6b3746e9053f45a65fec1cc95",
     "semantic_hash": ""
   },
   "public/index.html": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "README.zh-CN.md": {
-    "mtime": 1798528761.7042496,
-    "seen": 1798528764.4287252,
-    "ast_hash": "e349c22511256be9a76f7c642c1d46fd",
+    "mtime": 1798529530.4929292,
+    "seen": 1798529596.7172163,
+    "ast_hash": "df4737dc3eca1c1f650e8df044e4107f",
     "semantic_hash": ""
   },
   "plugin/agent-room/README.md": {

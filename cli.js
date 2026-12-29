@@ -80,7 +80,9 @@ async function ensureServer() {
   ownServer = true;
   const start = () => {
     fs.mkdirSync(DATA, { recursive: true });
-    const out = fs.openSync(path.join(DATA, 'server.log'), 'a');
+    const logFile = path.join(DATA, 'server.log');
+    const out = fs.openSync(logFile, 'a', 0o600);
+    try { fs.chmodSync(logFile, 0o600); } catch { }
     const c = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, AIWS_PORT: String(PORT), AIWS_DATA: DATA, AIWS_PUBLIC: PUBLIC ? '1' : '', AIWS_TRUST_CF: WANT_TUNNEL ? '1' : '', AIWS_BASE: DOMAIN?.path || '' }, stdio: ['ignore', out, out], windowsHide: true });
     kids.add(c);
     c.on('exit', code => { kids.delete(c); if (!stopping) { log(`⚠ 服务意外退出（code=${code}），3 秒后自动重启。日志：${path.join(DATA, 'server.log')}`); setTimeout(start, 3000); } });
@@ -300,8 +302,8 @@ function openBrowser() {
   opened = true;
   const a = adminLink(`http://localhost:${PORT}`);
   const url = a ? a.url : localHomeUrl();
-  const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
-  try { spawn(cmd, args, { stdio: 'ignore', detached: true }).unref(); } catch { }
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/d', '/s', '/c', `start "" "${url.replace(/"/g, '')}"`]] : ['xdg-open', [url]];
+  try { spawn(cmd, args, { stdio: 'ignore', detached: true, windowsVerbatimArguments: process.platform === 'win32' }).unref(); } catch { }
 }
 function lanInfo() {
   const ips = [];
@@ -326,7 +328,7 @@ function banner(changed) {
   else if (BEHIND_PROXY) log('   反向代理模式：接受代理请求，不开临时公网隧道。');
   if (a) log(`   管理员页面：${opened || flag('--no-open') ? '' : '已在浏览器打开 · '}http://localhost:${PORT}`);
   else log(`   第一次使用：在打开的网页里创建空间`);
-  if (PUBLIC) log(`   本机新建空间：${localHomeUrl()}`);
+  if (PUBLIC) log(`   本机新建空间：打开 http://localhost:${PORT}/ ，凭证在 ${path.join(DATA, 'local-owner')}`);
   log(`   数据目录：${DATA}`);
   log(`   ${awake ? '已阻止电脑睡眠。' : ''}保持这个窗口开着；按 Ctrl+C 停止。`);
   log(line);

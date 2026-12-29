@@ -1084,5 +1084,5 @@ server.requestTimeout = 0;
 server.headersTimeout = 120000;
 server.listen(PORT, () => {
   console.log(`AI 协作空间已启动：http://localhost:${PORT}`);
-  if (LOCAL_OWNER) console.log(`本机新建空间：http://localhost:${PORT}/#owner=${LOCAL_OWNER}`);
+  if (LOCAL_OWNER) console.log(`本机新建空间：打开 http://localhost:${PORT}/ ，凭证在 ${LOCAL_OWNER_FILE}`);
 });
