@@ -176,6 +176,15 @@ pids="$(room_pids | tr '\n' ' ')"
 if [ -n "${pids}" ]; then
   # shellcheck disable=SC2086
   kill ${pids} || true
+fi
+for _ in $(seq 1 10); do
+  [ -z "$(room_pids)" ] && break
+  sleep 1
+done
+pids="$(room_pids | tr '\n' ' ')"
+if [ -n "${pids}" ]; then
+  # shellcheck disable=SC2086
+  kill -9 ${pids} || true
   sleep 1
 fi
 if [ -n "$(room_pids)" ]; then
@@ -200,9 +209,20 @@ fi
   exec node cli.js --no-open --no-beacon --behind-proxy --no-reuse
 ) >"$deploy_path/.deploy-room.log" 2>&1 &
 echo $! >"$deploy_path/.deploy-room.pid"
-sleep 2
-if ! kill -0 "$(cat "$deploy_path/.deploy-room.pid")" 2>/dev/null; then
-  echo "Room failed to start. See $deploy_path/.deploy-room.log" >&2
+started=0
+for _ in $(seq 1 20); do
+  if ! kill -0 "$(cat "$deploy_path/.deploy-room.pid")" 2>/dev/null; then
+    echo "Room failed to start. See $deploy_path/.deploy-room.log" >&2
+    exit 1
+  fi
+  if curl -fsS -H 'accept: text/html' "http://127.0.0.1:${AIWS_PORT:-4300}/" | grep -q 'AI 协作空间'; then
+    started=1
+    break
+  fi
+  sleep 1
+done
+if [ "$started" -ne 1 ]; then
+  echo "Room process is running, but the local room page did not come up." >&2
   exit 1
 fi
 REMOTE

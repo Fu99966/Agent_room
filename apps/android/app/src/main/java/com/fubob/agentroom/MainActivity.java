@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         if (cookies != null) request.addRequestHeader("cookie", cookies);
         request.addRequestHeader("User-Agent", userAgent);
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-        String filename = URLUtil.guessFileName(url, contentDisposition, mimeType);
+        String filename = safeDownloadName(URLUtil.guessFileName(url, contentDisposition, mimeType));
         request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
         DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
         manager.enqueue(request);
@@ -238,6 +238,16 @@ public class MainActivity extends Activity {
 
   private int defaultPort(String scheme) {
     return "https".equals(scheme) ? 443 : 80;
+  }
+
+  private String safeDownloadName(String name) {
+    if (name == null) return "download";
+    String cleaned = name.replace('\\', '/');
+    int slash = cleaned.lastIndexOf('/');
+    if (slash >= 0) cleaned = cleaned.substring(slash + 1);
+    cleaned = cleaned.replace("..", "").trim();
+    if (cleaned.isEmpty() || ".".equals(cleaned)) return "download";
+    return cleaned;
   }
 
   @Override

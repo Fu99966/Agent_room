@@ -72,6 +72,7 @@ async function ensureServer() {
     return;
   }
   if (!(await portFree(PORT))) {
+    if (flag('--no-reuse')) throw new Error(`${PORT} 端口已被占用，拒绝改用其他端口`);
     const busy = PORT;
     while (!(await portFree(++PORT)));
     log(`· ${busy} 端口被别的程序占用，改用 ${PORT}`);
