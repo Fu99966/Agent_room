@@ -14,6 +14,8 @@ bash "$ROOT/scripts/check-live-deploy.sh"
 
 key="$(mktemp)"
 known="$(mktemp)"
+deploy_id="${GITHUB_RUN_ID:-$$}-$(date +%s)"
+remote_archive_path="/tmp/agent-room-deploy-${deploy_id}.tgz"
 trap 'rm -f "$key" "$known"' EXIT
 printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
 printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known"
@@ -23,11 +25,16 @@ ssh_opts=(-i "$key" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=yes 
 remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 
 remote_path="$(printf '%q' "$DEPLOY_PATH")"
-remote_stage="$(printf '%q' "${DEPLOY_PATH%/}/.deploy-next")"
+remote_lock="$(printf '%q' "${DEPLOY_PATH%/}/.deploy.lock")"
+remote_archive="$(printf '%q' "$remote_archive_path")"
+remote_stage="$(printf '%q' ".deploy-next.${deploy_id}")"
 
-# Upload into a staging directory first. The live room keeps serving until the
-# archive has arrived and extracted successfully.
-ssh "${ssh_opts[@]}" "$remote" "mkdir -p $remote_path && rm -rf $remote_stage && mkdir -p $remote_stage"
+cleanup_remote_archive() {
+  ssh "${ssh_opts[@]}" "$remote" "rm -f $remote_archive" >/dev/null 2>&1 || true
+}
+trap 'cleanup_remote_archive; rm -f "$key" "$known"' EXIT
+
+# Upload the archive first. Live files stay in place until the locked swap.
 tar -C "$ROOT" -czf - \
   --exclude .git \
   --exclude data \
@@ -36,21 +43,40 @@ tar -C "$ROOT" -czf - \
   --exclude dist-desktop \
   --exclude graphify-out \
   cli.js server.js files.js lobby.js package.json LICENSE public skills plugin \
-  | ssh "${ssh_opts[@]}" "$remote" "tar -xzf - -C $remote_stage"
+  | ssh "${ssh_opts[@]}" "$remote" "cat > $remote_archive"
 
-ssh "${ssh_opts[@]}" "$remote" "cd $remote_path && bash -s" <<'REMOTE'
+ssh "${ssh_opts[@]}" "$remote" "mkdir -p $remote_path && command -v flock >/dev/null && flock -w 180 $remote_lock bash -s -- $remote_path $remote_archive $remote_stage" <<'REMOTE'
 set -euo pipefail
-stage=.deploy-next
+deploy_path="$1"
+archive="$2"
+stage="$3"
+cd "$deploy_path"
 prev=.deploy-prev
 items=(cli.js server.js files.js lobby.js package.json LICENSE public skills plugin)
-for item in "${items[@]}"; do
-  if [ ! -e "$stage/$item" ]; then
-    echo "Staged deploy is missing $item" >&2
-    exit 1
+
+recover_interrupted() {
+  if [ ! -d "$prev" ]; then
+    return 0
   fi
-done
-rm -rf "$prev"
-mkdir -p "$prev"
+  for item in "${items[@]}"; do
+    if [ ! -e "$item" ] && [ -e "$prev/$item" ]; then
+      mv "$prev/$item" "$item"
+    fi
+  done
+  local missing=0
+  for item in "${items[@]}"; do
+    if [ ! -e "$item" ]; then
+      missing=1
+    fi
+  done
+  if [ "$missing" -eq 0 ]; then
+    rm -rf "$prev"
+    return 0
+  fi
+  echo "Interrupted deploy left an incomplete live tree." >&2
+  exit 1
+}
+
 restore() {
   for item in "${items[@]}"; do
     if [ -e "$prev/$item" ]; then
@@ -59,6 +85,24 @@ restore() {
     fi
   done
 }
+
+recover_interrupted
+
+rm -rf "$stage"
+mkdir -p "$stage"
+tar -xzf "$archive" -C "$stage"
+rm -f "$archive"
+
+for item in "${items[@]}"; do
+  if [ ! -e "$stage/$item" ]; then
+    echo "Staged deploy is missing $item" >&2
+    rm -rf "$stage"
+    exit 1
+  fi
+done
+
+rm -rf "$prev"
+mkdir -p "$prev"
 trap restore EXIT
 for item in "${items[@]}"; do
   if [ -e "$item" ]; then
@@ -70,10 +114,7 @@ for item in "${items[@]}"; do
 done
 trap - EXIT
 rm -rf "$prev" "$stage"
-REMOTE
 
-ssh "${ssh_opts[@]}" "$remote" "cd $(printf '%q' "$DEPLOY_PATH") && bash -s" <<'REMOTE'
-set -euo pipefail
 if command -v systemctl >/dev/null && systemctl --user cat agent-room >/dev/null 2>&1; then
   systemctl --user restart agent-room
   systemctl --user --quiet is-active agent-room

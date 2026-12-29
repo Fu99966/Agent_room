@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~43,598 words
+- 44 files · ~43,797 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
 ## Summary
-- 701 nodes · 1178 edges · 33 communities (21 shown, 12 thin omitted)
+- 707 nodes · 1186 edges · 32 communities (20 shown, 12 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `92152310`
+- Built from commit: `ed52c359`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -24,7 +24,6 @@
 - Agent_room · AI 协作空间
 - files.js
 - runner.js
-- lobby.js
 - steps
 - upload.sh
 - share.sh
@@ -68,7 +67,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (33 total, 12 thin omitted)
+## Communities (32 total, 12 thin omitted)
 
 ### Community 0 - "server.js"
 Cohesion: 0.06
@@ -83,28 +82,24 @@ Cohesion: 0.08
 Nodes (29): api(), args, claudeDriver(), codexDriver(), crypto, cwd, DENY, DEV_ALLOW (+21 more)
 
 ### Community 3 - "cli.js"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (40): adminLink(), argv, banner(), BEACON_FILE, cf(), CF_DIR, child(), DATA (+32 more)
 
 ### Community 4 - "package.json"
-Cohesion: 0.09
-Nodes (22): bin, agent-room, description, engines, node, homepage, keywords, license (+14 more)
+Cohesion: 0.07
+Nodes (35): adminRoutes(), agentCard(), crypto, findReturning(), handle(), lanAddrs(), lobbySpace(), lobbyText() (+27 more)
 
 ### Community 5 - "Agent_room · AI 协作空间"
 Cohesion: 0.05
 Nodes (41): 参与贡献, 开发, 提交 PR 前, Agent Room, Agent Room 适合你吗？, AI 怎么接入, Agent Room, Contributing / License (+33 more)
 
 ### Community 6 - "files.js"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
 ### Community 7 - "runner.js"
 Cohesion: 0.16
 Nodes (13): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+5 more)
-
-### Community 8 - "lobby.js"
-Cohesion: 0.26
-Nodes (13): adminRoutes(), agentCard(), crypto, findReturning(), handle(), lanAddrs(), lobbySpace(), lobbyText() (+5 more)
 
 ### Community 9 - "steps"
 Cohesion: 0.08
@@ -127,15 +122,15 @@ Cohesion: 0.06
 Nodes (44): name, runs-on, steps, ANDROID_HOME, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD, ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD (+36 more)
 
 ### Community 23 - "deploy.yml"
-Cohesion: 0.07
-Nodes (28): name, needs, runs-on, steps, DEPLOY_HOST, DEPLOY_KNOWN_HOSTS, DEPLOY_PATH, DEPLOY_SSH_KEY (+20 more)
+Cohesion: 0.06
+Nodes (31): concurrency, cancel-in-progress, group, name, needs, runs-on, steps, DEPLOY_HOST (+23 more)
 
 ### Community 24 - "desktop/package.json"
 Cohesion: 0.08
 Nodes (26): author, build, appId, directories, extraResources, files, productName, win (+18 more)
 
 ### Community 25 - "MainActivity.java"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (4): MainActivity, WebChromeClient, WebViewClient, WebViewClient
 
 ### Community 26 - "test-plugin.js"
@@ -147,7 +142,7 @@ Cohesion: 0.15
 Nodes (13): { app, BrowserWindow, dialog }, findExistingRoom(), fs, gotLock, http, nodeBin(), path, probeRoom() (+5 more)
 
 ### Community 28 - "test.js"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (6): assert, DATA, fs, path, publicModeTest(), { spawn }
 
 ### Community 32 - "pack-release.sh"
@@ -156,7 +151,7 @@ Nodes (21): name, on, pull_request, push, workflow_dispatch, permissions, conten
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 318 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 321 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
@@ -168,11 +163,11 @@ _Questions this graph is uniquely positioned to answer:_
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `server.js` be split into smaller, more focused modules?**
   _Cohesion score 0.0639386189258312 - nodes in this community are weakly interconnected._
-- **Why does `agentCard()` connect `lobby.js` to `package.json`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
 - **Should `bridge.js` be split into smaller, more focused modules?**
   _Cohesion score 0.08250355618776671 - nodes in this community are weakly interconnected._
 - **Should `cli.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09725158562367865 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09494949494949495 - nodes in this community are weakly interconnected._
+- **Should `package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.07357357357357357 - nodes in this community are weakly interconnected._

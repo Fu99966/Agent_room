@@ -40,6 +40,8 @@ public class MainActivity extends Activity {
   private Uri roomOrigin;
   private boolean clearHistoryOnLoad;
   private boolean roomReady;
+  private int roomSession;
+  private int startedSession;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -65,16 +67,28 @@ public class MainActivity extends Activity {
       }
 
       @Override
+      public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+        if (clearHistoryOnLoad && url != null && sameRoom(Uri.parse(url))) {
+          startedSession = roomSession;
+        }
+      }
+
+      @Override
       public void onPageFinished(WebView view, String url) {
         if ("about:blank".equals(url)) {
           if (roomOrigin == null) view.clearHistory();
           return;
         }
-        if (clearHistoryOnLoad && sameRoom(Uri.parse(url))) {
-          view.clearHistory();
-          clearHistoryOnLoad = false;
-          roomReady = true;
-        }
+        // A finish from an earlier load can arrive after leave and reopen.
+        // Only the current open may mark the room ready and clear history.
+        if (!clearHistoryOnLoad || startedSession != roomSession) return;
+        if (view.getProgress() < 100) return;
+        if (url == null || !sameRoom(Uri.parse(url))) return;
+        String current = view.getUrl();
+        if (current != null && !"about:blank".equals(current) && !sameRoom(Uri.parse(current))) return;
+        view.clearHistory();
+        clearHistoryOnLoad = false;
+        roomReady = true;
       }
     });
 
@@ -193,10 +207,13 @@ public class MainActivity extends Activity {
       Toast.makeText(this, "请填写 http 或 https 房间地址", Toast.LENGTH_SHORT).show();
       return;
     }
+    room.stopLoading();
     roomOrigin = parsed;
     prefs.edit().putString("roomAddress", url).apply();
     connectPane.setVisibility(View.GONE);
     room.setVisibility(View.VISIBLE);
+    roomSession++;
+    startedSession = 0;
     roomReady = false;
     clearHistoryOnLoad = true;
     room.loadUrl(url);
@@ -243,6 +260,8 @@ public class MainActivity extends Activity {
   private void leaveRoom() {
     room.stopLoading();
     roomOrigin = null;
+    roomSession++;
+    startedSession = 0;
     roomReady = false;
     clearHistoryOnLoad = false;
     room.setVisibility(View.GONE);
