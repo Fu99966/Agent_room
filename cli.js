@@ -10,7 +10,8 @@
 //        名字上已有 DNS 记录时要加 --replace 才会替换；domain off 解绑；
 //        浏览器授权走不通时，可在 Cloudflare 后台建隧道，用 domain example.com/room --token <隧道令牌>）
 // 可选参数：--public 额外开 Cloudflare 临时隧道（地址会变，含地址牌）；--lan 本次只用局域网（忽略已绑定的域名）；
-//          --behind-proxy 允许反向代理访问，但不开临时隧道；--port 4300；--no-open 不自动打开浏览器；--no-beacon 不写 GitHub 地址牌
+//          --behind-proxy 允许反向代理访问，但不开临时隧道；--no-reuse 端口上已有房间时直接失败；
+//          --port 4300；--no-open 不自动打开浏览器；--no-beacon 不写 GitHub 地址牌
 // 公网隧道用 Cloudflare：绑定了域名就用固定隧道（地址不变），否则 --public 用免费临时隧道。本机没有 cloudflared 时会自动下载到 ~/.agent-room/bin。
 const fs = require('fs');
 const path = require('path');
@@ -34,7 +35,7 @@ const DOMAIN = flag('--lan') ? null : readDomain();
 const BEHIND_PROXY = flag('--behind-proxy');
 const PUBLIC = !!DOMAIN || flag('--public') || BEHIND_PROXY;
 const LOCAL = !PUBLIC;
-const WANT_TUNNEL = (!!DOMAIN || flag('--public')) && !flag('--lan');
+const WANT_TUNNEL = !!DOMAIN || flag('--public');
 let PORT = Number(opt('--port', process.env.AIWS_PORT || 4300));
 let stopping = false, ownServer = false, publicUrl = '', awake = false, opened = false;
 const kids = new Set();
@@ -65,7 +66,11 @@ const portFree = p => new Promise(r => { const s = net.createServer().once('erro
 // ---------- 服务 ----------
 async function ensureServer() {
   const html = await probe(`http://localhost:${PORT}/`, 2000);
-  if (html && html.includes('AI 协作空间')) { log(`· 发现 ${PORT} 端口上已经在运行 Agent_room，直接使用`); return; }
+  if (html && html.includes('AI 协作空间')) {
+    if (flag('--no-reuse')) throw new Error(`${PORT} 端口上已经在运行 Agent_room，拒绝沿用旧进程`);
+    log(`· 发现 ${PORT} 端口上已经在运行 Agent_room，直接使用`);
+    return;
+  }
   if (!(await portFree(PORT))) {
     const busy = PORT;
     while (!(await portFree(++PORT)));
@@ -315,17 +320,17 @@ function banner(changed) {
   log(line);
 }
 
-function stop() {
+function stop(code = 0) {
   if (stopping) return;
   stopping = true;
   log('\n正在停止……');
   for (const c of kids) { try { c.kill(); } catch { } }
   try { if (fs.readFileSync(PUBLIC_FILE, 'utf8').trim() === publicUrl) fs.rmSync(PUBLIC_FILE, { force: true }); } catch { }
   if (!ownServer) log('（服务不是这次启动的，保留运行）');
-  setTimeout(() => process.exit(0), 300);
+  setTimeout(() => process.exit(code), 300);
 }
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
+process.on('SIGINT', () => stop(0));
+process.on('SIGTERM', () => stop(0));
 
 // ---------- 开机自启 / 崩溃自动重启：macOS 用 launchd，Linux 用 systemd --user ----------
 const LABEL = 'com.agent-room';
@@ -392,4 +397,4 @@ function main() { (async () => {
   catch (e) { log(`⚠ ${e.message}。先以本机模式运行；手动安装 cloudflared 后重新启动即可生成公网地址。`); banner(false); openBrowser(); return; }
   setTimeout(openBrowser, 25000); // 隧道迟迟连不上时，先打开本机页面
   if (DOMAIN) { banner(false); namedTunnelLoop(bin); } else tunnelLoop(bin);
-})().catch(e => { console.error('启动失败：', e.message); stop(); process.exitCode = 1; }); }
+})().catch(e => { console.error('启动失败：', e.message); stop(1); }); }

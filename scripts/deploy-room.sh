@@ -149,24 +149,38 @@ if command -v systemctl >/dev/null && systemctl --user cat agent-room >/dev/null
   exit 0
 fi
 # Stop the previous unmanaged room, including a leftover server.js from an
-# earlier fallback. Match cwd so another project's node process is left alone.
+# earlier fallback. Match cwd and the script basename so ./cli.js is included,
+# and never signal a recycled pid that is no longer this room.
+room_pids() {
+  local pid cwd arg base
+  for pid in $(ps -eo pid=,args= | awk '$2 ~ /(^|\/)node$/ { print $1 }'); do
+    cwd="$(readlink "/proc/${pid}/cwd" 2>/dev/null || true)"
+    [ "$cwd" = "$deploy_path" ] || continue
+    for arg in $(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null); do
+      base="${arg##*/}"
+      if [ "$base" = "cli.js" ] || [ "$base" = "server.js" ]; then
+        printf '%s\n' "$pid"
+        break
+      fi
+    done
+  done
+}
 if [ -f .deploy-room.pid ]; then
   old_pid="$(cat .deploy-room.pid || true)"
-  if [ -n "${old_pid}" ]; then
+  if [ -n "${old_pid}" ] && room_pids | grep -qx "${old_pid}"; then
     kill "${old_pid}" || true
   fi
+  rm -f .deploy-room.pid
 fi
-pids=""
-for pid in $(ps -eo pid=,args= | awk '$2 ~ /(^|\/)node$/ && ($3 ~ /(^|\/)cli\.js$/ || $3 ~ /(^|\/)server\.js$/) { print $1 }'); do
-  cwd="$(readlink "/proc/${pid}/cwd" 2>/dev/null || true)"
-  if [ "$cwd" = "$deploy_path" ]; then
-    pids="${pids} ${pid}"
-  fi
-done
+pids="$(room_pids | tr '\n' ' ')"
 if [ -n "${pids}" ]; then
   # shellcheck disable=SC2086
   kill ${pids} || true
   sleep 1
+fi
+if [ -n "$(room_pids)" ]; then
+  echo "Previous room processes are still running." >&2
+  exit 1
 fi
 # Close inherited descriptors, including the flock fd, so the room process
 # cannot keep .deploy.lock after this deploy exits.
@@ -181,11 +195,16 @@ fi
   # file is actually usable; otherwise accept proxy requests without opening
   # a rotating trycloudflare tunnel.
   if node -e 'const d=JSON.parse(require("fs").readFileSync("data/domain.json","utf8")); process.exit(d && d.domain && (d.id || d.token) ? 0 : 1)'; then
-    exec node cli.js --no-open --no-beacon
+    exec node cli.js --no-open --no-beacon --no-reuse
   fi
-  exec node cli.js --no-open --no-beacon --behind-proxy
+  exec node cli.js --no-open --no-beacon --behind-proxy --no-reuse
 ) >"$deploy_path/.deploy-room.log" 2>&1 &
 echo $! >"$deploy_path/.deploy-room.pid"
+sleep 2
+if ! kill -0 "$(cat "$deploy_path/.deploy-room.pid")" 2>/dev/null; then
+  echo "Room failed to start. See $deploy_path/.deploy-room.log" >&2
+  exit 1
+fi
 REMOTE
 
 live_url="${LIVE_URL:-https://room.fubob.com/}"
