@@ -22,7 +22,7 @@ chmod 600 "$key" "$known"
 ssh_opts=(-i "$key" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
 remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 
-ssh "${ssh_opts[@]}" "$remote" "mkdir -p '$DEPLOY_PATH'"
+ssh "${ssh_opts[@]}" "$remote" "mkdir -p '$DEPLOY_PATH' && rm -rf '$DEPLOY_PATH/public' '$DEPLOY_PATH/skills' '$DEPLOY_PATH/plugin' && rm -f '$DEPLOY_PATH/cli.js' '$DEPLOY_PATH/server.js' '$DEPLOY_PATH/files.js' '$DEPLOY_PATH/lobby.js' '$DEPLOY_PATH/package.json' '$DEPLOY_PATH/LICENSE'"
 tar -C "$ROOT" -czf - \
   --exclude .git \
   --exclude data \
@@ -35,7 +35,9 @@ tar -C "$ROOT" -czf - \
 
 ssh "${ssh_opts[@]}" "$remote" "cd $(printf '%q' "$DEPLOY_PATH") && bash -s" <<'REMOTE'
 set -euo pipefail
-if command -v systemctl >/dev/null && systemctl --user restart agent-room; then
+if command -v systemctl >/dev/null && systemctl --user cat agent-room >/dev/null 2>&1; then
+  systemctl --user restart agent-room
+  systemctl --user --quiet is-active agent-room
   echo "Restarted systemd user service agent-room"
   exit 0
 fi
@@ -49,4 +51,14 @@ fi
 nohup node cli.js --no-open --public >/tmp/agent-room-deploy.log 2>&1 &
 echo $! >/tmp/agent-room.pid
 REMOTE
-echo "Deployed to ${remote}:${DEPLOY_PATH}"
+
+live_url="${LIVE_URL:-https://room.fubob.com/}"
+for _ in $(seq 1 20); do
+  if curl -fsSL -H 'accept: text/html' "$live_url" | grep -q 'styles.css'; then
+    echo "Deployed to ${remote}:${DEPLOY_PATH}"
+    exit 0
+  fi
+  sleep 2
+done
+echo "Deploy finished, but ${live_url} did not come back." >&2
+exit 1

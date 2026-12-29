@@ -1,17 +1,17 @@
-# Graph Report - Agent_room  (2026-12-27)
+# Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~43,316 words
+- 44 files · ~43,414 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
 ## Summary
-- 699 nodes · 1173 edges · 33 communities (21 shown, 12 thin omitted)
+- 700 nodes · 1176 edges · 33 communities (21 shown, 12 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `7a8eead4`
+- Built from commit: `f6a537d5`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -95,7 +95,7 @@ Cohesion: 0.05
 Nodes (41): 参与贡献, 开发, 提交 PR 前, Agent Room, Agent Room 适合你吗？, AI 怎么接入, Agent Room, Contributing / License (+33 more)
 
 ### Community 6 - "files.js"
-Cohesion: 0.14
+Cohesion: 0.13
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
 ### Community 7 - "runner.js"
@@ -103,7 +103,7 @@ Cohesion: 0.16
 Nodes (13): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+5 more)
 
 ### Community 8 - "lobby.js"
-Cohesion: 0.26
+Cohesion: 0.29
 Nodes (13): adminRoutes(), agentCard(), crypto, findReturning(), handle(), lanAddrs(), lobbySpace(), lobbyText() (+5 more)
 
 ### Community 9 - "steps"
@@ -119,8 +119,8 @@ Cohesion: 0.40
 Nodes (4): Agent Room, Join, Safety, Work
 
 ### Community 18 - "steps"
-Cohesion: 0.11
-Nodes (22): name, runs-on, steps, ANDROID_HOME, jobs, android, windows, env (+14 more)
+Cohesion: 0.07
+Nodes (30): name, runs-on, steps, ANDROID_HOME, jobs, android, windows, name (+22 more)
 
 ### Community 21 - "with"
 Cohesion: 0.06
@@ -151,8 +151,8 @@ Cohesion: 0.18
 Nodes (6): assert, DATA, fs, path, publicModeTest(), { spawn }
 
 ### Community 32 - "pack-release.sh"
-Cohesion: 0.10
-Nodes (21): name, on, pull_request, push, workflow_dispatch, permissions, contents, branches (+13 more)
+Cohesion: 0.20
+Nodes (13): name, on, push, permissions, contents, tags, bundle_node(), copy_app() (+5 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
@@ -163,7 +163,7 @@ Nodes (21): name, on, pull_request, push, workflow_dispatch, permissions, conten
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `electron` connect `desktop/package.json` to `main.cjs`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
 - **What connects `node` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `server.js` be split into smaller, more focused modules?**

@@ -38,6 +38,7 @@ public class MainActivity extends Activity {
   private EditText address;
   private ValueCallback<Uri[]> filePathCallback;
   private Uri roomOrigin;
+  private boolean clearHistoryOnLoad;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -60,6 +61,14 @@ public class MainActivity extends Activity {
       @Override
       public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         return !sameRoom(request.getUrl());
+      }
+
+      @Override
+      public void onPageFinished(WebView view, String url) {
+        if (clearHistoryOnLoad && sameRoom(Uri.parse(url))) {
+          view.clearHistory();
+          clearHistoryOnLoad = false;
+        }
       }
     });
 
@@ -182,6 +191,7 @@ public class MainActivity extends Activity {
     prefs.edit().putString("roomAddress", url).apply();
     connectPane.setVisibility(View.GONE);
     room.setVisibility(View.VISIBLE);
+    clearHistoryOnLoad = true;
     room.loadUrl(url);
   }
 
@@ -230,6 +240,11 @@ public class MainActivity extends Activity {
         room.goBack();
         return;
       }
+      room.stopLoading();
+      room.loadUrl("about:blank");
+      room.clearHistory();
+      roomOrigin = null;
+      clearHistoryOnLoad = false;
       room.setVisibility(View.GONE);
       connectPane.setVisibility(View.VISIBLE);
       return;
