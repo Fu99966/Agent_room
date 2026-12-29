@@ -23,10 +23,14 @@ module.exports = function lobby(ctx) {
   const isPrivate = ip => PRIVATE.some(r => r.test(ip));
   const socketIp = req => String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
   const loopbackIp = ip => /^(127\.|::1$)/.test(ip);
-  // 公网模式下只信任本机反代带来的访客地址：Cloudflare 用 cf-connecting-ip，普通反代用 X-Forwarded-For 的第一段
+  // 公网模式下只信任本机反代写入的访客地址。
+  // cf-connecting-ip 只有同时带 cf-ray 才可信；X-Forwarded-For 取最后一段，避免客户端自己填的前缀。
   const forwardedIp = req => {
-    if (req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
-    if (req.headers['x-forwarded-for']) return String(req.headers['x-forwarded-for']).split(',')[0].trim();
+    if (req.headers['cf-ray'] && req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
+    if (req.headers['x-forwarded-for']) {
+      const hops = String(req.headers['x-forwarded-for']).split(',').map(s => s.trim()).filter(Boolean);
+      return hops.length ? hops[hops.length - 1] : '';
+    }
     return '';
   };
   const rawIp = req => {

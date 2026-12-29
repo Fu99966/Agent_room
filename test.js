@@ -367,7 +367,7 @@ async function publicModeTest(base) {
   const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, AIWS_PORT: P, AIWS_DATA: D, AIWS_PUBLIC: '1', AIWS_BASE: base } });
   try {
     await new Promise(r => srv.stdout.once('data', r));
-    const U = `http://localhost:${P}`, cfh = { 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'room.example.com' };
+    const U = `http://localhost:${P}`, cfh = { 'cf-connecting-ip': '203.0.113.7', 'cf-ray': 'test-ray', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'room.example.com' };
     const viaCf = (u, o = {}) => fetch(U + base + u, { ...o, redirect: 'manual', headers: { ...cfh, ...(o.headers || {}) } });
     assert.equal((await viaCf('/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' })).status, 403, '公网访客不能建空间');
     const bareProxyStatus = await new Promise((resolve, reject) => {
@@ -405,5 +405,17 @@ async function publicModeTest(base) {
     const second = (await proxied('198.51.100.9', '/knock', 'POST', JSON.stringify({ name: 'same-name' }))).json();
     assert.ok(first.ticket && second.ticket && first.ticket !== second.ticket, '不同访客即使同名也不能共用取件码');
     assert.equal((await proxied('198.51.100.9', `/knock/${first.ticket}?wait=0`)).status, 403, '别人不能领取这张取件码');
+    const spoofed = (await proxied('203.0.113.66, 198.51.100.8', '/knock', 'POST', JSON.stringify({ name: 'same-name' }))).json();
+    assert.equal(spoofed.ticket, first.ticket, '客户端自己填的转发前缀不能改变访客地址');
+    const forgedCf = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/knock', method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.8' } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve(JSON.parse(text)));
+      });
+      req.on('error', reject);
+      req.end(JSON.stringify({ name: 'same-name' }));
+    });
+    assert.notEqual(forgedCf.ticket, first.ticket, '没有 cf-ray 的 cf-connecting-ip 不能冒充别的访客');
   } finally { srv.kill(); await new Promise(r => setTimeout(r, 300)); fs.rmSync(D, { recursive: true, force: true }); }
 }
