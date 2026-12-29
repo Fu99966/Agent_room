@@ -164,7 +164,15 @@ fi
       eval "exec ${fd}>&-"
     fi
   done
-  exec node cli.js --no-open --public
+  # Keep the existing hostname path. Do not pass --public: that opens a
+  # rotating trycloudflare tunnel when data/domain.json is absent.
+  if [ -f data/domain.json ]; then
+    exec node cli.js --no-open --no-beacon
+  fi
+  mkdir -p data
+  export AIWS_PUBLIC=1
+  export AIWS_DATA="$deploy_path/data"
+  exec node server.js
 ) >"$deploy_path/.deploy-room.log" 2>&1 &
 echo $! >"$deploy_path/.deploy-room.pid"
 REMOTE
