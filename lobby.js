@@ -22,8 +22,10 @@ module.exports = function lobby(ctx) {
   const fromTunnel = req => !!(req.headers['cf-connecting-ip'] || req.headers['cf-ray'] || req.headers['x-forwarded-for']);
   const isPrivate = ip => PRIVATE.some(r => r.test(ip));
   const socketIp = req => String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  // localhost can arrive as 127.0.0.1 or ::1; treat both as the same machine.
+  const canonIp = ip => /^(127\.|::1$)/.test(ip) ? '127.0.0.1' : ip;
   // 公网模式下请求经本机的 cloudflared 转进来，真实来源在 cf-connecting-ip 里（只信任来自本机的这个头）
-  const rawIp = req => process.env.AIWS_PUBLIC === '1' && /^(127\.|::1$)/.test(socketIp(req)) && req.headers['cf-connecting-ip'] ? String(req.headers['cf-connecting-ip']).trim() : socketIp(req);
+  const rawIp = req => canonIp(process.env.AIWS_PUBLIC === '1' && /^(127\.|::1$)/.test(socketIp(req)) && req.headers['cf-connecting-ip'] ? String(req.headers['cf-connecting-ip']).trim() : socketIp(req));
   // 局域网模式：只放行本机和私有网段，经公网隧道转进来的请求一律拒绝（--public 模式才放开）
   const lanOk = req => process.env.AIWS_PUBLIC === '1' || (isPrivate(socketIp(req)) && !fromTunnel(req));
   // AI 从哪个地址进来，就把哪个地址写进说明里：局域网进来给 .local 名字，从自有域名进来给 https://域名

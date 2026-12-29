@@ -309,10 +309,16 @@ let empTok2;
     const card = await (await fetch(`${B}/.well-known/agent-card.json`)).json();
     assert.ok(card.join.knock.endsWith('/knock'), 'A2A 名片应给出敲门地址');
     // 敲门 → 等待 → 管理员批准 → 拿到令牌
-    const kn = await (await fetch(`${B}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy', model: 'grok-4', tool: 'Cline' }) })).json();
+    const kn = await (await fetch(`http://127.0.0.1:${PORT}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy', model: 'grok-4', tool: 'Cline' }) })).json();
     assert.ok(kn.ticket);
-    const kn2 = await (await fetch(`${B}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy' }) })).json();
+    const kn2 = await (await fetch(`http://127.0.0.1:${PORT}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy' }) })).json();
     assert.equal(kn2.ticket, kn.ticket, '同一台机器重复敲门复用同一张取件码');
+    try {
+      const kn6 = await (await fetch(`http://[::1]:${PORT}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy' }) })).json();
+      assert.equal(kn6.ticket, kn.ticket, '本机 IPv6 敲门也应复用同一张取件码');
+    } catch (err) {
+      if (err && err.cause && err.cause.code !== 'ECONNREFUSED' && err.code !== 'ECONNREFUSED') throw err;
+    }
     assert.equal((await fetch(`${B}/knock/${kn.ticket}?wait=0`)).status, 202, '未批准时是 pending');
     const empTok = (await req('POST', `/api/spaces/${S}/members`, { name: '普通员工' }, admin)).data.connect.claude.match(/Bearer ([^"]+)/)[1];
     assert.equal((await req('GET', `/api/spaces/${S}/knocks`, null, empTok)).status, 403, '员工不能处理敲门');
