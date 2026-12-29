@@ -82,7 +82,6 @@ public class MainActivity extends Activity {
         // A finish from an earlier load can arrive after leave and reopen.
         // Only the current open may mark the room ready and clear history.
         if (!clearHistoryOnLoad || startedSession != roomSession) return;
-        if (view.getProgress() < 100) return;
         if (url == null || !sameRoom(Uri.parse(url))) return;
         String current = view.getUrl();
         if (current != null && !"about:blank".equals(current) && !sameRoom(Uri.parse(current))) return;

@@ -15,7 +15,7 @@ bash "$ROOT/scripts/check-live-deploy.sh"
 key="$(mktemp)"
 known="$(mktemp)"
 deploy_id="${GITHUB_RUN_ID:-$$}-$(date +%s)"
-remote_archive_path="/tmp/agent-room-deploy-${deploy_id}.tgz"
+remote_archive_path=""
 trap 'rm -f "$key" "$known"' EXIT
 printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
 printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$known"
@@ -26,13 +26,22 @@ remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 
 remote_path="$(printf '%q' "$DEPLOY_PATH")"
 remote_lock="$(printf '%q' "${DEPLOY_PATH%/}/.deploy.lock")"
-remote_archive="$(printf '%q' "$remote_archive_path")"
 remote_stage="$(printf '%q' ".deploy-next.${deploy_id}")"
 
 cleanup_remote_archive() {
-  ssh "${ssh_opts[@]}" "$remote" "rm -f $remote_archive" >/dev/null 2>&1 || true
+  if [ -n "${remote_archive_path}" ]; then
+    ssh "${ssh_opts[@]}" "$remote" "rm -f $(printf '%q' "$remote_archive_path")" >/dev/null 2>&1 || true
+  fi
 }
 trap 'cleanup_remote_archive; rm -f "$key" "$known"' EXIT
+
+# Create the archive in the deploy directory with mktemp, not in world-writable /tmp.
+remote_archive_path="$(ssh "${ssh_opts[@]}" "$remote" "umask 077 && mkdir -p $remote_path && mktemp $(printf '%q' "${DEPLOY_PATH%/}/.deploy-upload.XXXXXX")")"
+if [ -z "$remote_archive_path" ]; then
+  echo "Could not create a private deploy archive on the remote host." >&2
+  exit 1
+fi
+remote_archive="$(printf '%q' "$remote_archive_path")"
 
 # Upload the archive first. Live files stay in place until the locked swap.
 tar -C "$ROOT" -czf - \
@@ -43,7 +52,7 @@ tar -C "$ROOT" -czf - \
   --exclude dist-desktop \
   --exclude graphify-out \
   cli.js server.js files.js lobby.js package.json LICENSE public skills plugin \
-  | ssh "${ssh_opts[@]}" "$remote" "cat > $remote_archive"
+  | ssh "${ssh_opts[@]}" "$remote" "umask 077 && test -f $remote_archive && test ! -L $remote_archive && cat > $remote_archive"
 
 ssh "${ssh_opts[@]}" "$remote" "mkdir -p $remote_path && command -v flock >/dev/null && flock -w 180 $remote_lock bash -s -- $remote_path $remote_archive $remote_stage" <<'REMOTE'
 set -euo pipefail
@@ -53,6 +62,15 @@ stage="$3"
 cd "$deploy_path"
 prev=.deploy-prev
 items=(cli.js server.js files.js lobby.js package.json LICENSE public skills plugin)
+
+if [ ! -f "$archive" ] || [ -L "$archive" ]; then
+  echo "Deploy archive is missing or is a symlink." >&2
+  exit 1
+fi
+if [ "$(stat -c '%u' "$archive")" != "$(id -u)" ]; then
+  echo "Deploy archive is not owned by the deploy user." >&2
+  exit 1
+fi
 
 recover_interrupted() {
   if [ ! -d "$prev" ]; then
@@ -128,8 +146,18 @@ if [ -n "${pids}" ]; then
   kill ${pids} || true
   sleep 1
 fi
-nohup node cli.js --no-open --public >/tmp/agent-room-deploy.log 2>&1 &
-echo $! >/tmp/agent-room.pid
+# Close inherited descriptors, including the flock fd, so the room process
+# cannot keep .deploy.lock after this deploy exits.
+(
+  for fd in /proc/self/fd/*; do
+    fd="${fd##*/}"
+    if [ "$fd" -gt 2 ]; then
+      eval "exec ${fd}>&-"
+    fi
+  done
+  exec node cli.js --no-open --public
+) >"$deploy_path/.deploy-room.log" 2>&1 &
+echo $! >"$deploy_path/.deploy-room.pid"
 REMOTE
 
 live_url="${LIVE_URL:-https://room.fubob.com/}"

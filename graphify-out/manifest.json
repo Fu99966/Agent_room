@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "apps/android/app/src/main/java/com/fubob/agentroom/MainActivity.java": {
-    "mtime": 1798524830.0725317,
-    "seen": 1798524908.0803504,
-    "ast_hash": "6f9615b3223237b45b8567d2bd5dc2ac",
+    "mtime": 1798525244.717483,
+    "seen": 1798525320.405978,
+    "ast_hash": "221f52f6ef4debaf9b833b84f105d710",
     "semantic_hash": ""
   },
   "apps/android/build.gradle": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "scripts/deploy-room.sh": {
-    "mtime": 1798524835.1845584,
-    "seen": 1798524908.0803947,
-    "ast_hash": "baa9785f81de7b72c1c650b41a5d1c12",
+    "mtime": 1798525251.3616922,
+    "seen": 1798525320.4060214,
+    "ast_hash": "8d30859b7cf7592ab9d22f66b8ddb436",
     "semantic_hash": ""
   },
   "apps/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
