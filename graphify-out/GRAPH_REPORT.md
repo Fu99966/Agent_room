@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~44,454 words
+- 44 files · ~44,694 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
 ## Summary
-- 709 nodes · 1190 edges · 33 communities (21 shown, 12 thin omitted)
+- 710 nodes · 1193 edges · 33 communities (21 shown, 12 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 29 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f03370f0`
+- Built from commit: `c6f5f43b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -72,7 +72,7 @@
 
 ### Community 0 - "server.js"
 Cohesion: 0.06
-Nodes (65): addMessage(), api(), auth(), authFails, autoLog(), baseUrl(), beaconUrl(), brief() (+57 more)
+Nodes (66): addMessage(), api(), auth(), authFails, autoLog(), baseUrl(), beaconUrl(), brief() (+58 more)
 
 ### Community 1 - "app.js"
 Cohesion: 0.10
@@ -80,7 +80,7 @@ Nodes (54): ago(), aiSentence(), applyState(), badge(), call(), canReview(), cop
 
 ### Community 2 - "bridge.js"
 Cohesion: 0.08
-Nodes (30): api(), args, claudeDriver(), codexDriver(), crypto, cwd, DENY, DEV_ALLOW (+22 more)
+Nodes (29): api(), args, claudeDriver(), codexDriver(), crypto, cwd, DENY, DEV_ALLOW (+21 more)
 
 ### Community 3 - "cli.js"
 Cohesion: 0.09
@@ -99,8 +99,8 @@ Cohesion: 0.14
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
 ### Community 7 - "runner.js"
-Cohesion: 0.17
-Nodes (12): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+4 more)
+Cohesion: 0.16
+Nodes (13): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+5 more)
 
 ### Community 8 - "lobby.js"
 Cohesion: 0.26
@@ -143,11 +143,11 @@ Cohesion: 0.13
 Nodes (11): assert, DATA, fs, HOME, http, mcpEnv(), os, path (+3 more)
 
 ### Community 27 - "main.cjs"
-Cohesion: 0.15
+Cohesion: 0.16
 Nodes (13): { app, BrowserWindow, dialog }, findExistingRoom(), fs, gotLock, http, nodeBin(), path, probeRoom() (+5 more)
 
 ### Community 28 - "test.js"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (6): assert, DATA, fs, path, publicModeTest(), { spawn }
 
 ### Community 32 - "pack-release.sh"
@@ -167,12 +167,12 @@ _Questions this graph is uniquely positioned to answer:_
 - **What connects `node` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `server.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.0639386189258312 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.0629399585921325 - nodes in this community are weakly interconnected._
 - **Why does `agentCard()` connect `lobby.js` to `package.json`?**
   _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
 - **Should `bridge.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.08097165991902834 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.08250355618776671 - nodes in this community are weakly interconnected._
 - **Should `cli.js` be split into smaller, more focused modules?**
   _Cohesion score 0.0927536231884058 - nodes in this community are weakly interconnected._

@@ -349,7 +349,9 @@ const HOST_KEY = process.env.AIWS_HOST_KEY || '';
 const isLoopback = req => /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 // cloudflared 会加上这些头；看到它们就说明请求是从公网隧道转进来的，即使 TCP 连接来自本机
 const viaProxy = req => !!(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['cf-ray']);
-const isLocal = req => isLoopback(req) && !viaProxy(req);
+const localHostHeader = req => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(req.headers.host || ''));
+// 公网模式下，反代即使没带转发头，只要 Host 不是本机地址，就不能当成这台电脑的主人
+const isLocal = req => isLoopback(req) && !viaProxy(req) && (process.env.AIWS_PUBLIC !== '1' || localHostHeader(req));
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 function mayCreateSpace(req, b) {
   if (isLocal(req)) return true;

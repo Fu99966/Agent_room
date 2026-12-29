@@ -370,6 +370,12 @@ async function publicModeTest(base) {
     const U = `http://localhost:${P}`, cfh = { 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'room.example.com' };
     const viaCf = (u, o = {}) => fetch(U + base + u, { ...o, redirect: 'manual', headers: { ...cfh, ...(o.headers || {}) } });
     assert.equal((await viaCf('/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' })).status, 403, '公网访客不能建空间');
+    const bareProxyStatus = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/api/spaces', method: 'POST', headers: { 'content-type': 'application/json', host: 'room.example.com' } }, res => { res.resume(); resolve(res.statusCode); });
+      req.on('error', reject);
+      req.end('{"name":"x"}');
+    });
+    assert.equal(bareProxyStatus, 403, '反代没带转发头时，公网 Host 也不能建空间');
     assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"公网测试"}' })).status, 201);
     const txt = await (await viaCf('/')).text();
     assert.ok(txt.includes(`https://room.example.com${base}/knock`) && !txt.includes('.local:'), '从域名进来的门厅说明应只给域名地址');
@@ -386,5 +392,18 @@ async function publicModeTest(base) {
     assert.equal((await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"bot9"}' })).status, 429, '同一来源敲门有上限');
     const other = await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.2' }, body: '{"name":"x"}' });
     assert.equal(other.status, 201, '别的来源不受影响');
+    const proxied = (ip, pathName, method = 'GET', body) => new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + pathName, method, headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, json: () => JSON.parse(text) }));
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
+    const first = (await proxied('198.51.100.8', '/knock', 'POST', JSON.stringify({ name: 'same-name' }))).json();
+    const second = (await proxied('198.51.100.9', '/knock', 'POST', JSON.stringify({ name: 'same-name' }))).json();
+    assert.ok(first.ticket && second.ticket && first.ticket !== second.ticket, '不同访客即使同名也不能共用取件码');
+    assert.equal((await proxied('198.51.100.9', `/knock/${first.ticket}?wait=0`)).status, 403, '别人不能领取这张取件码');
   } finally { srv.kill(); await new Promise(r => setTimeout(r, 300)); fs.rmSync(D, { recursive: true, force: true }); }
 }
