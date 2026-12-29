@@ -1,7 +1,7 @@
 # Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~43,953 words
+- 44 files · ~44,009 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `57308ff6`
+- Built from commit: `d14147cf`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 

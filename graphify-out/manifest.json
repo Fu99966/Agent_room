@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "scripts/deploy-room.sh": {
-    "mtime": 1798525251.3616922,
-    "seen": 1798525320.4060214,
-    "ast_hash": "8d30859b7cf7592ab9d22f66b8ddb436",
+    "mtime": 1798525559.4714208,
+    "seen": 1798525627.1555972,
+    "ast_hash": "c7286bf2ca75bcc1e66b3f1c28ea8549",
     "semantic_hash": ""
   },
   "apps/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {

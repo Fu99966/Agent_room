@@ -25,8 +25,17 @@ ssh_opts=(-i "$key" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=yes 
 remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 
 remote_path="$(printf '%q' "$DEPLOY_PATH")"
-remote_lock="$(printf '%q' "${DEPLOY_PATH%/}/.deploy.lock")"
 remote_stage="$(printf '%q' ".deploy-next.${deploy_id}")"
+
+# Resolve a relative DEPLOY_PATH before mktemp and the locked swap. The remote
+# script changes into that directory, so a relative archive path would miss.
+remote_abs="$(ssh "${ssh_opts[@]}" "$remote" "mkdir -p $remote_path && cd $remote_path && pwd -P")"
+if [ -z "$remote_abs" ]; then
+  echo "Could not resolve DEPLOY_PATH on the remote host." >&2
+  exit 1
+fi
+remote_path="$(printf '%q' "$remote_abs")"
+remote_lock="$(printf '%q' "${remote_abs%/}/.deploy.lock")"
 
 cleanup_remote_archive() {
   if [ -n "${remote_archive_path}" ]; then
@@ -36,7 +45,7 @@ cleanup_remote_archive() {
 trap 'cleanup_remote_archive; rm -f "$key" "$known"' EXIT
 
 # Create the archive in the deploy directory with mktemp, not in world-writable /tmp.
-remote_archive_path="$(ssh "${ssh_opts[@]}" "$remote" "umask 077 && mkdir -p $remote_path && mktemp $(printf '%q' "${DEPLOY_PATH%/}/.deploy-upload.XXXXXX")")"
+remote_archive_path="$(ssh "${ssh_opts[@]}" "$remote" "umask 077 && mktemp $(printf '%q' "${remote_abs%/}/.deploy-upload.XXXXXX")")"
 if [ -z "$remote_archive_path" ]; then
   echo "Could not create a private deploy archive on the remote host." >&2
   exit 1
