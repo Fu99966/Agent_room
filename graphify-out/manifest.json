@@ -1,8 +1,8 @@
 {
   "cli.js": {
-    "mtime": 1797910980.8394997,
-    "seen": 1797918072.4238205,
-    "ast_hash": "8832321458c724a24b89c2534c5631c1",
+    "mtime": 1798529526.3328884,
+    "seen": 1798529596.717157,
+    "ast_hash": "37d61fd6765ee33329061d1687fecf4e",
     "semantic_hash": ""
   },
   "files.js": {
@@ -12,9 +12,9 @@
     "semantic_hash": ""
   },
   "lobby.js": {
-    "mtime": 1797910980.8435009,
-    "seen": 1797918072.4238243,
-    "ast_hash": "fa6c529acf8e741eb1060d8d69abd30c",
+    "mtime": 1798529169.1618361,
+    "seen": 1798529241.2437873,
+    "ast_hash": "e3fe568d6e8da46cd03679d1ecd6c043",
     "semantic_hash": ""
   },
   "package.json": {
@@ -24,9 +24,9 @@
     "semantic_hash": ""
   },
   "public/app.js": {
-    "mtime": 1797910980.8435009,
-    "seen": 1797918072.4238322,
-    "ast_hash": "ba7536872efcbbaad50e8927e5c19c3d",
+    "mtime": 1798529524.9728749,
+    "seen": 1798529596.7171736,
+    "ast_hash": "c801b97c16164c8f4044edb0a542dc49",
     "semantic_hash": ""
   },
   "public/bridge.js": {
@@ -48,9 +48,9 @@
     "semantic_hash": ""
   },
   "server.js": {
-    "mtime": 1797910980.847502,
-    "seen": 1797918072.4238381,
-    "ast_hash": "55e05ef94e7487825160f667cb779fcb",
+    "mtime": 1798529526.8288932,
+    "seen": 1798529596.71719,
+    "ast_hash": "319d249a4d360c86bf25e09c814fb4c0",
     "semantic_hash": ""
   },
   "share.sh": {
@@ -60,9 +60,9 @@
     "semantic_hash": ""
   },
   "test.js": {
-    "mtime": 1797910980.847502,
-    "seen": 1797918072.4238422,
-    "ast_hash": "76d940182d5db46ed729a0c177efcb30",
+    "mtime": 1798529173.1738641,
+    "seen": 1798529241.2438214,
+    "ast_hash": "97707cedf72e10e155ad3a4969bc049d",
     "semantic_hash": ""
   },
   ".github/ISSUE_TEMPLATE/bug_report.md": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/ci.yml": {
-    "mtime": 1797933159.5146582,
-    "seen": 1797933178.3249018,
-    "ast_hash": "e74d835ebd7d1f683cfa713f06bf9182",
+    "mtime": 1798354808.5978365,
+    "seen": 1798354893.0737524,
+    "ast_hash": "8f3d8fa3fe9c4f1690db025b8ed9d729",
     "semantic_hash": ""
   },
   "CONTRIBUTING.md": {
@@ -96,15 +96,15 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797934288.435685,
-    "seen": 1797934299.2112548,
-    "ast_hash": "0621265ca87ba643285ac7256fecf967",
+    "mtime": 1798354830.5659447,
+    "seen": 1798354893.0738366,
+    "ast_hash": "d0db05a676ab28af93a4db19b61c11fa",
     "semantic_hash": ""
   },
   "SECURITY.md": {
-    "mtime": 1797910980.8394997,
-    "seen": 1797918072.4238539,
-    "ast_hash": "60ee32d897e977a97dfbdd93f4591327",
+    "mtime": 1798529530.168926,
+    "seen": 1798529596.7172186,
+    "ast_hash": "5eab31f6b3746e9053f45a65fec1cc95",
     "semantic_hash": ""
   },
   "public/index.html": {
@@ -174,9 +174,9 @@
     "semantic_hash": ""
   },
   "README.zh-CN.md": {
-    "mtime": 1797934291.6356575,
-    "seen": 1797934299.2112586,
-    "ast_hash": "1c05d01c46d8e51b4a6ac62f31467483",
+    "mtime": 1798529530.4929292,
+    "seen": 1798529596.7172163,
+    "ast_hash": "df4737dc3eca1c1f650e8df044e4107f",
     "semantic_hash": ""
   },
   "plugin/agent-room/README.md": {
@@ -198,9 +198,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/release.yml": {
-    "mtime": 1797931971.038731,
-    "seen": 1797932655.9614522,
-    "ast_hash": "47a40b20be5d0306c3e7ea549cbc4af1",
+    "mtime": 1798356093.3412466,
+    "seen": 1798356174.151139,
+    "ast_hash": "d763c1e8e8127d0961bc1a14b71cc426",
     "semantic_hash": ""
   },
   "scripts/pack-release.sh": {
@@ -219,6 +219,78 @@
     "mtime": 1797934278.283772,
     "seen": 1797934299.2112665,
     "ast_hash": "cc9bd7d5cb0b6d31ce764a106a33aadc",
+    "semantic_hash": ""
+  },
+  ".github/workflows/apps.yml": {
+    "mtime": 1798355695.1138752,
+    "seen": 1798355798.6977246,
+    "ast_hash": "5f8dab872a77b80f9ee3e38b63dc06a2",
+    "semantic_hash": ""
+  },
+  ".github/workflows/deploy.yml": {
+    "mtime": 1798524830.4205334,
+    "seen": 1798524908.0803432,
+    "ast_hash": "e05802673245319896a12b29733e327d",
+    "semantic_hash": ""
+  },
+  "apps/android/app/build.gradle": {
+    "mtime": 1798356091.5492275,
+    "seen": 1798356174.1511412,
+    "ast_hash": "9303746d69165635c29d26e178687b3a",
+    "semantic_hash": ""
+  },
+  "apps/android/app/src/main/java/com/fubob/agentroom/MainActivity.java": {
+    "mtime": 1798527280.7101083,
+    "seen": 1798527350.6445637,
+    "ast_hash": "02a13b266d0c2667e51a9d47943bb5d6",
+    "semantic_hash": ""
+  },
+  "apps/android/build.gradle": {
+    "mtime": 1798354774.2576706,
+    "seen": 1798354893.0737653,
+    "ast_hash": "6edb3bcde9c4ebc11009dfc8b9cd6e66",
+    "semantic_hash": ""
+  },
+  "apps/android/gradlew": {
+    "mtime": 1798354802.145805,
+    "seen": 1798354893.0737677,
+    "ast_hash": "1db6d150e9a9442ca929c1fa8b2fd25e",
+    "semantic_hash": ""
+  },
+  "apps/android/settings.gradle": {
+    "mtime": 1798354774.0216696,
+    "seen": 1798354893.073771,
+    "ast_hash": "97835a98e7045aa4103f4f76e6625055",
+    "semantic_hash": ""
+  },
+  "apps/desktop/main.cjs": {
+    "mtime": 1798529050.8651009,
+    "seen": 1798529123.8956985,
+    "ast_hash": "01b4e7bd6b8cf2353d1ede17d6ae211a",
+    "semantic_hash": ""
+  },
+  "apps/desktop/package.json": {
+    "mtime": 1798354770.1376512,
+    "seen": 1798354893.073775,
+    "ast_hash": "670811047ec953d856c47d2d927a50d7",
+    "semantic_hash": ""
+  },
+  "scripts/check-live-deploy.sh": {
+    "mtime": 1798354785.661725,
+    "seen": 1798354893.073806,
+    "ast_hash": "67b3bd25af8988f91ce827d751428600",
+    "semantic_hash": ""
+  },
+  "scripts/deploy-room.sh": {
+    "mtime": 1798527283.558181,
+    "seen": 1798527350.6446078,
+    "ast_hash": "d934c0e52df663910373c8143e29bf39",
+    "semantic_hash": ""
+  },
+  "apps/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
+    "mtime": 1798354784.177718,
+    "seen": 1798354893.0738528,
+    "ast_hash": "eb96dea5a584153df9b05aed2ea0da11",
     "semantic_hash": ""
   }
 }

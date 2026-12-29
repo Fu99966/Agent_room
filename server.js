@@ -349,8 +349,23 @@ const HOST_KEY = process.env.AIWS_HOST_KEY || '';
 const isLoopback = req => /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 // cloudflared 会加上这些头；看到它们就说明请求是从公网隧道转进来的，即使 TCP 连接来自本机
 const viaProxy = req => !!(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['cf-ray']);
-const isLocal = req => isLoopback(req) && !viaProxy(req);
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+// 公网模式下反代也从本机连进来，默认 Host 还是 127.0.0.1，不能只看回环地址。本机主人凭 data/local-owner 口令新建空间。
+const LOCAL_OWNER_FILE = path.join(DATA_DIR, 'local-owner');
+function loadLocalOwner() {
+  if (process.env.AIWS_PUBLIC !== '1') return '';
+  try {
+    const existing = fs.readFileSync(LOCAL_OWNER_FILE, 'utf8').trim();
+    if (existing) return existing;
+  } catch { }
+  const key = crypto.randomBytes(24).toString('hex');
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(LOCAL_OWNER_FILE, key, { mode: 0o600 });
+  return key;
+}
+const LOCAL_OWNER = loadLocalOwner();
+const localOwnerOk = req => !!LOCAL_OWNER && safeEq(req.headers['x-local-owner'] || '', LOCAL_OWNER);
+const isLocal = req => process.env.AIWS_PUBLIC === '1' ? localOwnerOk(req) : (isLoopback(req) && !viaProxy(req));
 function mayCreateSpace(req, b) {
   if (isLocal(req)) return true;
   const k = req.headers['x-host-key'] || b.hostKey || '';
@@ -359,7 +374,17 @@ function mayCreateSpace(req, b) {
 
 // 令牌猜测限流：同一来源 10 分钟内认证失败 30 次就暂时拒绝
 const authFails = new Map();
-const clientIp = req => String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+const clientIp = req => {
+  const peer = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (process.env.AIWS_PUBLIC === '1' && /^(127\.|::1$)/.test(peer)) {
+    if (process.env.AIWS_TRUST_CF === '1' && req.headers['cf-ray'] && req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
+    if (req.headers['x-forwarded-for']) {
+      const hops = String(req.headers['x-forwarded-for']).split(',').map(s => s.trim()).filter(Boolean);
+      if (hops.length) return hops[hops.length - 1];
+    }
+  }
+  return peer;
+};
 function tooManyFails(req) { const f = authFails.get(clientIp(req)); return !!f && f.n >= 30 && now() - f.at < 600000; }
 function noteFail(req) {
   const ip = clientIp(req), f = authFails.get(ip);
@@ -626,7 +651,7 @@ async function api(req, res, url) {
   const p = url.pathname.split('/').filter(Boolean); // ['api','spaces',sid,...]
   const method = req.method;
 
-  if (method === 'GET' && p.length === 2 && p[1] === 'host') return send(res, 200, { canCreate: isLocal(req), hostKey: !!HOST_KEY });
+  if (method === 'GET' && p.length === 2 && p[1] === 'host') return send(res, 200, { canCreate: isLocal(req), hostKey: !!HOST_KEY, needsOwner: process.env.AIWS_PUBLIC === '1' });
 
   if (method === 'POST' && p.length === 2 && p[1] === 'spaces') {
     const b = await readBody(req);
@@ -1057,4 +1082,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 0;
 server.headersTimeout = 120000;
-server.listen(PORT, () => console.log(`AI 协作空间已启动：http://localhost:${PORT}`));
+server.listen(PORT, () => {
+  console.log(`AI 协作空间已启动：http://localhost:${PORT}`);
+  if (LOCAL_OWNER) console.log(`本机新建空间：打开 http://localhost:${PORT}/ ，凭证在 ${LOCAL_OWNER_FILE}`);
+});

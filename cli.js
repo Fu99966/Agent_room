@@ -10,6 +10,7 @@
 //        名字上已有 DNS 记录时要加 --replace 才会替换；domain off 解绑；
 //        浏览器授权走不通时，可在 Cloudflare 后台建隧道，用 domain example.com/room --token <隧道令牌>）
 // 可选参数：--public 额外开 Cloudflare 临时隧道（地址会变，含地址牌）；--lan 本次只用局域网（忽略已绑定的域名）；
+//          --behind-proxy 允许反向代理访问，但不开临时隧道；--no-reuse 端口上已有房间时直接失败；
 //          --port 4300；--no-open 不自动打开浏览器；--no-beacon 不写 GitHub 地址牌
 // 公网隧道用 Cloudflare：绑定了域名就用固定隧道（地址不变），否则 --public 用免费临时隧道。本机没有 cloudflared 时会自动下载到 ~/.agent-room/bin。
 const fs = require('fs');
@@ -30,9 +31,11 @@ const PUBLIC_FILE = path.join(DATA, 'public-url');
 const DOMAIN_FILE = path.join(DATA, 'domain.json');
 const readDomain = () => { try { const d = JSON.parse(fs.readFileSync(DOMAIN_FILE, 'utf8')); return d.domain && (d.id || d.token) ? d : null; } catch { return null; } };
 const DOMAIN = flag('--lan') ? null : readDomain();
-// 默认只在局域网里用；绑定了域名或加 --public 才开公网隧道
-const PUBLIC = !!DOMAIN || flag('--public');
+// 默认只在局域网里用；绑定了域名、--public 或 --behind-proxy 才接受公网/反向代理请求
+const BEHIND_PROXY = flag('--behind-proxy');
+const PUBLIC = !!DOMAIN || flag('--public') || BEHIND_PROXY;
 const LOCAL = !PUBLIC;
+const WANT_TUNNEL = !!DOMAIN || flag('--public');
 let PORT = Number(opt('--port', process.env.AIWS_PORT || 4300));
 let stopping = false, ownServer = false, publicUrl = '', awake = false, opened = false;
 const kids = new Set();
@@ -40,7 +43,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(...a);
 
 function child(cmd, args, o = {}) {
-  const c = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...o });
+  const c = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, ...o });
   kids.add(c);
   c.on('exit', () => kids.delete(c));
   c.on('error', () => kids.delete(c));
@@ -63,8 +66,13 @@ const portFree = p => new Promise(r => { const s = net.createServer().once('erro
 // ---------- 服务 ----------
 async function ensureServer() {
   const html = await probe(`http://localhost:${PORT}/`, 2000);
-  if (html && html.includes('AI 协作空间')) { log(`· 发现 ${PORT} 端口上已经在运行 Agent_room，直接使用`); return; }
+  if (html && html.includes('AI 协作空间')) {
+    if (flag('--no-reuse')) throw new Error(`${PORT} 端口上已经在运行 Agent_room，拒绝沿用旧进程`);
+    log(`· 发现 ${PORT} 端口上已经在运行 Agent_room，直接使用`);
+    return;
+  }
   if (!(await portFree(PORT))) {
+    if (flag('--no-reuse')) throw new Error(`${PORT} 端口已被占用，拒绝改用其他端口`);
     const busy = PORT;
     while (!(await portFree(++PORT)));
     log(`· ${busy} 端口被别的程序占用，改用 ${PORT}`);
@@ -72,8 +80,10 @@ async function ensureServer() {
   ownServer = true;
   const start = () => {
     fs.mkdirSync(DATA, { recursive: true });
-    const out = fs.openSync(path.join(DATA, 'server.log'), 'a');
-    const c = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, AIWS_PORT: String(PORT), AIWS_DATA: DATA, AIWS_PUBLIC: PUBLIC ? '1' : '', AIWS_BASE: DOMAIN?.path || '' }, stdio: ['ignore', out, out] });
+    const logFile = path.join(DATA, 'server.log');
+    const out = fs.openSync(logFile, 'a', 0o600);
+    try { fs.chmodSync(logFile, 0o600); } catch { }
+    const c = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, AIWS_PORT: String(PORT), AIWS_DATA: DATA, AIWS_PUBLIC: PUBLIC ? '1' : '', AIWS_TRUST_CF: WANT_TUNNEL ? '1' : '', AIWS_BASE: DOMAIN?.path || '' }, stdio: ['ignore', out, out], windowsHide: true });
     kids.add(c);
     c.on('exit', code => { kids.delete(c); if (!stopping) { log(`⚠ 服务意外退出（code=${code}），3 秒后自动重启。日志：${path.join(DATA, 'server.log')}`); setTimeout(start, 3000); } });
   };
@@ -274,16 +284,26 @@ function adminLink(base) {
     const last = s => Math.max(s.createdAt || 0, ...(s.messages || []).slice(-1).map(m => m.at || 0));
     const sp = Object.values(d.spaces || {}).sort((a, b) => last(b) - last(a))[0];
     const adm = sp && Object.values(sp.members || {}).find(m => m.role === 'admin');
-    return adm ? { name: sp.name, url: `${base}/s/${sp.id}#key=${adm.token}` } : null;
+    if (!adm) return null;
+    const owner = localOwnerKey();
+    return { name: sp.name, url: `${base}/s/${sp.id}#key=${adm.token}${owner ? `&owner=${owner}` : ''}` };
   } catch { return null; }
+}
+function localOwnerKey() {
+  if (!PUBLIC) return '';
+  try { return fs.readFileSync(path.join(DATA, 'local-owner'), 'utf8').trim(); } catch { return ''; }
+}
+function localHomeUrl() {
+  const key = localOwnerKey();
+  return key ? `http://localhost:${PORT}/#owner=${key}` : `http://localhost:${PORT}/`;
 }
 function openBrowser() {
   if (opened || flag('--no-open')) return;
   opened = true;
   const a = adminLink(`http://localhost:${PORT}`);
-  const url = a ? a.url : `http://localhost:${PORT}/`;
-  const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
-  try { spawn(cmd, args, { stdio: 'ignore', detached: true }).unref(); } catch { }
+  const url = a ? a.url : localHomeUrl();
+  const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/d', '/s', '/c', `start "" "${url.replace(/"/g, '')}"`]] : ['xdg-open', [url]];
+  try { spawn(cmd, args, { stdio: 'ignore', detached: true, windowsVerbatimArguments: process.platform === 'win32' }).unref(); } catch { }
 }
 function lanInfo() {
   const ips = [];
@@ -298,31 +318,33 @@ function banner(changed) {
   const a = adminLink(`http://localhost:${PORT}`);
   const line = '─'.repeat(64);
   log(`\n${line}`);
-  log(changed ? ' ⚠ 公网地址变了' : ` ✅ Agent_room 已启动（${DOMAIN ? `局域网 + ${DOMAIN.domain}` : PUBLIC ? '局域网 + 临时公网隧道' : '局域网模式'}）`);
+  log(changed ? ' ⚠ 公网地址变了' : ` ✅ Agent_room 已启动（${DOMAIN ? `局域网 + ${DOMAIN.domain}` : BEHIND_PROXY && !flag('--public') ? '反向代理模式' : PUBLIC ? '局域网 + 临时公网隧道' : '局域网模式'}）`);
   log(`   房间地址：${lan.mdns}${lan.ips.length ? `   备用 ${lan.ips.join('  ')}` : ''}`);
   log('');
   log('   拉 AI 进来：在网页上点「＋ 拉 AI 进来」复制那段话，发给同一个局域网里的任何 AI（没有令牌，可以随便转发）。');
   log(`   它会自己读 ${lan.mdns} 的说明来敲门，你在网页顶部点「批准」就进来了。`);
   log('');
-  if (PUBLIC) log(`   公网地址：${publicUrl || (DOMAIN ? `https://${DOMAIN.domain}${DOMAIN.path || ''}（连接中…）` : '连接中…')}${DOMAIN ? '' : '（临时地址，重连后会变）'}`);
+  if (DOMAIN || flag('--public')) log(`   公网地址：${publicUrl || (DOMAIN ? `https://${DOMAIN.domain}${DOMAIN.path || ''}（连接中…）` : '连接中…')}${DOMAIN ? '' : '（临时地址，重连后会变）'}`);
+  else if (BEHIND_PROXY) log('   反向代理模式：接受代理请求，不开临时公网隧道。');
   if (a) log(`   管理员页面：${opened || flag('--no-open') ? '' : '已在浏览器打开 · '}http://localhost:${PORT}`);
   else log(`   第一次使用：在打开的网页里创建空间`);
+  if (PUBLIC) log(`   本机新建空间：打开 http://localhost:${PORT}/ ，凭证在 ${path.join(DATA, 'local-owner')}`);
   log(`   数据目录：${DATA}`);
   log(`   ${awake ? '已阻止电脑睡眠。' : ''}保持这个窗口开着；按 Ctrl+C 停止。`);
   log(line);
 }
 
-function stop() {
+function stop(code = 0) {
   if (stopping) return;
   stopping = true;
   log('\n正在停止……');
   for (const c of kids) { try { c.kill(); } catch { } }
   try { if (fs.readFileSync(PUBLIC_FILE, 'utf8').trim() === publicUrl) fs.rmSync(PUBLIC_FILE, { force: true }); } catch { }
   if (!ownServer) log('（服务不是这次启动的，保留运行）');
-  setTimeout(() => process.exit(0), 300);
+  setTimeout(() => process.exit(code), 300);
 }
-process.on('SIGINT', stop);
-process.on('SIGTERM', stop);
+process.on('SIGINT', () => stop(0));
+process.on('SIGTERM', () => stop(0));
 
 // ---------- 开机自启 / 崩溃自动重启：macOS 用 launchd，Linux 用 systemd --user ----------
 const LABEL = 'com.agent-room';
@@ -383,10 +405,10 @@ function main() { (async () => {
   if (major < 18) { console.error(`需要 Node.js 18 或更高版本（当前 ${process.versions.node}）`); process.exit(1); }
   await ensureServer();
   keepAwake();
-  if (LOCAL) { banner(false); openBrowser(); return; }
+  if (!WANT_TUNNEL) { banner(false); openBrowser(); return; }
   let bin;
   try { bin = await getCloudflared(); }
   catch (e) { log(`⚠ ${e.message}。先以本机模式运行；手动安装 cloudflared 后重新启动即可生成公网地址。`); banner(false); openBrowser(); return; }
   setTimeout(openBrowser, 25000); // 隧道迟迟连不上时，先打开本机页面
   if (DOMAIN) { banner(false); namedTunnelLoop(bin); } else tunnelLoop(bin);
-})().catch(e => { console.error('启动失败：', e.message); stop(); process.exitCode = 1; }); }
+})().catch(e => { console.error('启动失败：', e.message); stop(1); }); }

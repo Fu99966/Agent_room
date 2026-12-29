@@ -20,6 +20,21 @@ const store = {
 
 let S = null; // 当前状态
 let sid = null, tok = null;
+// 公网模式下，本机打开 http://localhost/#owner=… 才能新建空间。口令放在 # 后面，不会发给外站。
+function takeOwnerFromHash() {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const owner = params.get('owner');
+  if (!owner) return false;
+  sessionStorage.setItem('aiws-owner', owner);
+  params.delete('owner');
+  const rest = params.toString();
+  history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+  return true;
+}
+takeOwnerFromHash();
+const localOwner = () => sessionStorage.getItem('aiws-owner') || '';
+const ownerHeaders = () => localOwner() ? { 'x-local-owner': localOwner() } : {};
+const localPage = () => /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname);
 
 document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('dialog')?.close(); });
 document.addEventListener('input', e => { if (e.target.id === 'dProg' && e.target.nextElementSibling) e.target.nextElementSibling.textContent = e.target.value + '%'; });
@@ -48,16 +63,26 @@ function route() {
   const saved = store.get(sid);
   if (saved) { tok = saved.token; return enter(); }
   if (invite) return joinPage(invite);
-  show('home'); toast('这个浏览器还没登录这个空间：请用你的「登录链接」打开，或用邀请链接加入');
+  home();
+  toast('这个浏览器还没登录这个空间：请用你的「登录链接」打开，或用邀请链接加入');
 }
 
 function home() {
   show('home');
-  fetch(`${BASE}/api/host`).then(r => r.json()).then(h => {
-    if (h.canCreate) return;
+  fetch(`${BASE}/api/host`, { headers: ownerHeaders() }).then(r => r.json()).then(h => {
     const f = $('#createForm');
-    if (h.hostKey) { if (!f.hostKey) f.insertAdjacentHTML('afterbegin', '<label>主机口令<input name="hostKey" type="password" required autocomplete="off" /></label>'); }
-    else { f.classList.add('hidden'); $('#enterForm').classList.remove('hidden'); } // 别的设备：只能进已有空间
+    if (h.canCreate) { f.classList.remove('hidden'); $('#enterForm').classList.add('hidden'); return; }
+    const askOwner = h.needsOwner && localPage();
+    if (askOwner) {
+      f.classList.remove('hidden');
+      $('#enterForm').classList.add('hidden');
+      if (!f.localOwner) f.insertAdjacentHTML('afterbegin', '<label>本机主人凭证<input name="localOwner" type="password" autocomplete="off" placeholder="data/local-owner 里的凭证" /></label>');
+    }
+    if (h.hostKey) {
+      f.classList.remove('hidden');
+      $('#enterForm').classList.add('hidden');
+      if (!f.hostKey) f.insertAdjacentHTML('afterbegin', '<label>主机口令<input name="hostKey" type="password" autocomplete="off" placeholder="和本机主人凭证填一个即可" /></label>');
+    } else if (!askOwner) { f.classList.add('hidden'); $('#enterForm').classList.remove('hidden'); } // 别的设备：只能进已有空间
   }).catch(() => {});
   const list = Object.entries(store.all());
   $('#mySpaces').innerHTML = list.length ? `<h3>本设备已加入的空间</h3>${list.map(([id, v]) => `<a class="space-link" href="${BASE}/s/${id}">${esc(v.name || id)}<span>${ROLE[v.role] || ''}</span></a>`).join('')}` : '';
@@ -77,8 +102,11 @@ $('#enterForm').onsubmit = e => {
 $('#createForm').onsubmit = async e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
+  if (f.localOwner) sessionStorage.setItem('aiws-owner', f.localOwner.trim());
+  const form = $('#createForm');
+  if ((form.localOwner || form.hostKey) && !localOwner() && !(f.hostKey || '').trim()) return toast('请填写本机主人凭证或主机口令');
   try {
-    const r = await call('POST', `${BASE}/api/spaces`, f, f.hostKey ? { 'x-host-key': f.hostKey } : undefined);
+    const r = await call('POST', `${BASE}/api/spaces`, f, { ...ownerHeaders(), ...(f.hostKey ? { 'x-host-key': f.hostKey } : {}) });
     store.set(r.spaceId, { token: r.token, name: f.name, role: 'admin' });
     history.pushState(null, '', `${BASE}/s/${r.spaceId}`);
     route();
@@ -752,4 +780,5 @@ $('#taskForm').onsubmit = async e => {
 
 setInterval(() => S && renderMembers(), 30000);
 window.onpopstate = route;
+window.addEventListener('hashchange', () => { if (takeOwnerFromHash()) route(); });
 route();

@@ -38,9 +38,68 @@ jobs:
         with:
           name: ${{ matrix.platform }}
           path: dist-release/Agent-Room-*.zip
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Prepare release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "Release signing secrets are not set: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/agent-room-release.keystore"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/agent-room-release.keystore" >> "$GITHUB_ENV"
+          echo "ANDROID_REQUIRE_RELEASE_KEYSTORE=1" >> "$GITHUB_ENV"
+      - name: Build release APK
+        working-directory: apps/android
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew assembleRelease --no-daemon
+      - name: Name the APK
+        run: cp apps/android/app/build/outputs/apk/release/app-release.apk Agent-Room-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agent-Room-android
+          path: Agent-Room-android.apk
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bundle Node runtime
+        shell: bash
+        run: |
+          mkdir -p apps/desktop/runtime
+          curl -fsSL -o node.zip https://nodejs.org/dist/v22.14.0/node-v22.14.0-win-x64.zip
+          powershell -NoProfile -Command "Expand-Archive -LiteralPath node.zip -DestinationPath node-extract -Force"
+          cp -R node-extract/node-v22.14.0-win-x64/. apps/desktop/runtime/
+      - name: Build portable exe
+        working-directory: apps/desktop
+        run: npm install && npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Agent-Room-windows
+          path: dist-desktop/Agent-Room-*-win-x64.exe
   publish:
     name: publish GitHub Release
-    needs: pack
+    needs: [pack, android, windows]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -50,5 +109,8 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist-release/Agent-Room-*.zip
+          files: |
+            dist-release/Agent-Room-*.zip
+            dist-release/Agent-Room-android.apk
+            dist-release/Agent-Room-*-win-x64.exe
           generate_release_notes: true

@@ -1,0 +1,41 @@
+plugins {
+  id "com.android.application"
+}
+
+android {
+  namespace "com.fubob.agentroom"
+  compileSdk 34
+  defaultConfig {
+    applicationId "com.fubob.agentroom"
+    minSdk 24
+    targetSdk 34
+    versionCode 171
+    versionName "1.7.1"
+  }
+  signingConfigs {
+    release {
+      def store = System.getenv("ANDROID_KEYSTORE_FILE")
+      if (store) {
+        storeFile file(store)
+        storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+        keyAlias System.getenv("ANDROID_KEY_ALIAS")
+        keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+      }
+    }
+  }
+  buildTypes {
+    release {
+      minifyEnabled false
+      debuggable false
+      def requireReleaseKey = System.getenv("ANDROID_REQUIRE_RELEASE_KEYSTORE") == "1"
+      if (requireReleaseKey && !signingConfigs.release.storeFile) {
+        throw new GradleException("ANDROID_KEYSTORE_FILE is required for a published release APK")
+      }
+      signingConfig signingConfigs.release.storeFile ? signingConfigs.release : signingConfigs.debug
+    }
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+}

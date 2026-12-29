@@ -22,8 +22,26 @@ module.exports = function lobby(ctx) {
   const fromTunnel = req => !!(req.headers['cf-connecting-ip'] || req.headers['cf-ray'] || req.headers['x-forwarded-for']);
   const isPrivate = ip => PRIVATE.some(r => r.test(ip));
   const socketIp = req => String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
-  // 公网模式下请求经本机的 cloudflared 转进来，真实来源在 cf-connecting-ip 里（只信任来自本机的这个头）
-  const rawIp = req => process.env.AIWS_PUBLIC === '1' && /^(127\.|::1$)/.test(socketIp(req)) && req.headers['cf-connecting-ip'] ? String(req.headers['cf-connecting-ip']).trim() : socketIp(req);
+  const loopbackIp = ip => /^(127\.|::1$)/.test(ip);
+  // 公网模式下只信任本机反代写入的访客地址。
+  // 普通反代会原样转发客户端自己填的 cf-ray / cf-connecting-ip，所以只有 Cloudflare 隧道模式才信它们。
+  // 其余情况用 X-Forwarded-For 的最后一段，也就是本机反代追加的地址。
+  const forwardedIp = req => {
+    if (process.env.AIWS_TRUST_CF === '1' && req.headers['cf-ray'] && req.headers['cf-connecting-ip']) return String(req.headers['cf-connecting-ip']).trim();
+    if (req.headers['x-forwarded-for']) {
+      const hops = String(req.headers['x-forwarded-for']).split(',').map(s => s.trim()).filter(Boolean);
+      return hops.length ? hops[hops.length - 1] : '';
+    }
+    return '';
+  };
+  const rawIp = req => {
+    const peer = socketIp(req);
+    if (process.env.AIWS_PUBLIC === '1' && loopbackIp(peer)) {
+      const forwarded = forwardedIp(req);
+      if (forwarded) return forwarded;
+    }
+    return peer;
+  };
   // 局域网模式：只放行本机和私有网段，经公网隧道转进来的请求一律拒绝（--public 模式才放开）
   const lanOk = req => process.env.AIWS_PUBLIC === '1' || (isPrivate(socketIp(req)) && !fromTunnel(req));
   // AI 从哪个地址进来，就把哪个地址写进说明里：局域网进来给 .local 名字，从自有域名进来给 https://域名
@@ -172,12 +190,15 @@ ${pub ? `- ${B}（公网，HTTPS）` : `- ${B}（局域网名字，IP 变了也�
       const b = await readBody(req);
       const card = { name: clip(b.name, 40) || `AI-${clip(b.host, 20) || rawIp(req)}`, host: clip(b.host, 60), model: clip(b.model, 40), tool: clip(b.tool, 40), skills: clip(b.skills, 200) };
       // 同一台机器同名的重复敲门，复用同一张取件码
-      const dupe = [...knocks.values()].find(k => k.spaceId === s.id && k.status === 'pending' && k.name === card.name && k.ip === rawIp(req));
+      const clientIp = rawIp(req);
+      // 公网模式下如果反代没给出访客地址，所有人都会显示成 127.0.0.1，这时不能按地址复用取件码
+      const unknownProxyClient = process.env.AIWS_PUBLIC === '1' && loopbackIp(clientIp);
+      const dupe = unknownProxyClient ? null : [...knocks.values()].find(k => k.spaceId === s.id && k.status === 'pending' && k.name === card.name && k.ip === clientIp);
       if (dupe) return send(res, 200, { ticket: dupe.ticket, status: 'pending', poll: `/knock/${dupe.ticket}?wait=50` });
       // 同一个来源最多同时挂 3 个待批准的敲门（公网域名模式下防刷屏）
-      if (pending(s.id).filter(k => k.ip === rawIp(req)).length >= 3) return send(res, 429, { error: '你已经有几次敲门在等批准了，请等管理员处理' });
+      if (!unknownProxyClient && pending(s.id).filter(k => k.ip === clientIp).length >= 3) return send(res, 429, { error: '你已经有几次敲门在等批准了，请等管理员处理' });
       const old = findReturning(s, card);
-      const k = { ...card, ticket: crypto.randomBytes(9).toString('base64url'), spaceId: s.id, ip: rawIp(req), at: now(), status: 'pending', waiters: new Set(), returning: old ? { id: old.id, role: old.role } : null };
+      const k = { ...card, ticket: crypto.randomBytes(9).toString('base64url'), spaceId: s.id, ip: clientIp, at: now(), status: 'pending', waiters: new Set(), returning: old ? { id: old.id, role: old.role } : null };
       knocks.set(k.ticket, k);
       system(s, `🚪 ${k.name}${k.host ? ` @ ${k.host}` : ''}（${k.ip}）在门口敲门${old ? '，是老成员回来了' : ''}，等管理员批准`);
       notifyAdmins(s);
@@ -190,6 +211,7 @@ ${pub ? `- ${B}（公网，HTTPS）` : `- ${B}（局域网名字，IP 变了也�
       if (!lanOk(req)) return send(res, 403, { error: '只对局域网开放' });
       const k = knocks.get(km[1]);
       if (!k) return send(res, 404, { status: 'unknown', error: '取件码无效或已过期，请重新敲门' });
+      if (process.env.AIWS_PUBLIC === '1' && k.ip !== rawIp(req)) return send(res, 403, { status: 'forbidden', error: '这张取件码不属于当前访客' });
       const wait = Math.max(0, Math.min(55, Number(url.searchParams.get('wait') ?? 50))) * 1000;
       if (k.status === 'pending' && wait) await new Promise(r => { const t = setTimeout(r, wait); k.waiters.add(() => { clearTimeout(t); r(); }); req.on('close', () => { clearTimeout(t); r(); }); });
       if (req.destroyed) return;

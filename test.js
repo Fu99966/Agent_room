@@ -309,10 +309,18 @@ let empTok2;
     const card = await (await fetch(`${B}/.well-known/agent-card.json`)).json();
     assert.ok(card.join.knock.endsWith('/knock'), 'A2A 名片应给出敲门地址');
     // 敲门 → 等待 → 管理员批准 → 拿到令牌
-    const kn = await (await fetch(`${B}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy', model: 'grok-4', tool: 'Cline' }) })).json();
+    const kn = await (await fetch(`http://127.0.0.1:${PORT}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy', model: 'grok-4', tool: 'Cline' }) })).json();
     assert.ok(kn.ticket);
-    const kn2 = await (await fetch(`${B}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy' }) })).json();
+    const kn2 = await (await fetch(`http://127.0.0.1:${PORT}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy' }) })).json();
     assert.equal(kn2.ticket, kn.ticket, '同一台机器重复敲门复用同一张取件码');
+    try {
+      const kn6 = await (await fetch(`http://[::1]:${PORT}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy' }) })).json();
+      assert.notEqual(kn6.ticket, kn.ticket, 'IPv6 回环敲门不能领走 IPv4 回环上的取件码');
+      await req('POST', `/api/spaces/${S}/knocks/${kn6.ticket}/reject`, {}, admin);
+    } catch (err) {
+      const code = err && (err.code || (err.cause && err.cause.code));
+      if (code !== 'ECONNREFUSED' && code !== 'EHOSTUNREACH' && code !== 'ENETUNREACH') throw err;
+    }
     assert.equal((await fetch(`${B}/knock/${kn.ticket}?wait=0`)).status, 202, '未批准时是 pending');
     const empTok = (await req('POST', `/api/spaces/${S}/members`, { name: '普通员工' }, admin)).data.connect.claude.match(/Bearer ([^"]+)/)[1];
     assert.equal((await req('GET', `/api/spaces/${S}/knocks`, null, empTok)).status, 403, '员工不能处理敲门');
@@ -359,10 +367,28 @@ async function publicModeTest(base) {
   const srv = spawn('node', ['server.js'], { cwd: __dirname, env: { ...process.env, AIWS_PORT: P, AIWS_DATA: D, AIWS_PUBLIC: '1', AIWS_BASE: base } });
   try {
     await new Promise(r => srv.stdout.once('data', r));
-    const U = `http://localhost:${P}`, cfh = { 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'room.example.com' };
+    const U = `http://localhost:${P}`, cfh = { 'cf-connecting-ip': '203.0.113.7', 'cf-ray': 'test-ray', 'x-forwarded-for': '203.0.113.7', 'x-forwarded-proto': 'https', 'x-forwarded-host': 'room.example.com' };
     const viaCf = (u, o = {}) => fetch(U + base + u, { ...o, redirect: 'manual', headers: { ...cfh, ...(o.headers || {}) } });
     assert.equal((await viaCf('/api/spaces', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"x"}' })).status, 403, '公网访客不能建空间');
-    assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"公网测试"}' })).status, 201);
+    const bareProxyStatus = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/api/spaces', method: 'POST', headers: { 'content-type': 'application/json', host: 'room.example.com' } }, res => { res.resume(); resolve(res.statusCode); });
+      req.on('error', reject);
+      req.end('{"name":"x"}');
+    });
+    assert.equal(bareProxyStatus, 403, '反代没带转发头时，公网 Host 也不能建空间');
+    const backendHostStatus = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/api/spaces', method: 'POST', headers: { 'content-type': 'application/json', host: `127.0.0.1:${P}` } }, res => { res.resume(); resolve(res.statusCode); });
+      req.on('error', reject);
+      req.end('{"name":"x"}');
+    });
+    assert.equal(backendHostStatus, 403, '反代默认把 Host 写成后端地址时也不能建空间');
+    assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"公网测试"}' })).status, 403, '公网模式下本机也要带上主人凭证');
+    const hostInfo = await (await fetch(`${U}/api/host`)).json();
+    assert.equal(hostInfo.canCreate, false, '没带主人凭证时不能建空间');
+    assert.equal(hostInfo.needsOwner, true, '公网模式要告诉本机页面需要主人凭证');
+    const owner = fs.readFileSync(path.join(D, 'local-owner'), 'utf8').trim();
+    assert.equal((await (await fetch(`${U}/api/host`, { headers: { 'x-local-owner': owner } })).json()).canCreate, true);
+    assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-local-owner': owner }, body: '{"name":"公网测试"}' })).status, 201);
     const txt = await (await viaCf('/')).text();
     assert.ok(txt.includes(`https://room.example.com${base}/knock`) && !txt.includes('.local:'), '从域名进来的门厅说明应只给域名地址');
     if (base) {
@@ -376,7 +402,42 @@ async function publicModeTest(base) {
     }
     for (let i = 0; i < 3; i++) assert.equal((await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'bot' + i }) })).status, 201);
     assert.equal((await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"bot9"}' })).status, 429, '同一来源敲门有上限');
-    const other = await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.2' }, body: '{"name":"x"}' });
+    const other = await viaCf('/knock', { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.2' }, body: '{"name":"x"}' });
     assert.equal(other.status, 201, '别的来源不受影响');
+    const proxied = (ip, pathName, method = 'GET', body) => new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + pathName, method, headers: { 'content-type': 'application/json', 'x-forwarded-for': ip } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, json: () => JSON.parse(text) }));
+      });
+      req.on('error', reject);
+      req.end(body);
+    });
+    const first = (await proxied('198.51.100.8', '/knock', 'POST', JSON.stringify({ name: 'same-name' }))).json();
+    const second = (await proxied('198.51.100.9', '/knock', 'POST', JSON.stringify({ name: 'same-name' }))).json();
+    assert.ok(first.ticket && second.ticket && first.ticket !== second.ticket, '不同访客即使同名也不能共用取件码');
+    assert.equal((await proxied('198.51.100.9', `/knock/${first.ticket}?wait=0`)).status, 403, '别人不能领取这张取件码');
+    const spoofed = (await proxied('203.0.113.66, 198.51.100.8', '/knock', 'POST', JSON.stringify({ name: 'same-name' }))).json();
+    assert.equal(spoofed.ticket, first.ticket, '客户端自己填的转发前缀不能改变访客地址');
+    const forgedCf = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/knock', method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '198.51.100.8' } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve(JSON.parse(text)));
+      });
+      req.on('error', reject);
+      req.end(JSON.stringify({ name: 'same-name' }));
+    });
+    assert.notEqual(forgedCf.ticket, first.ticket, '没有 cf-ray 的 cf-connecting-ip 不能冒充别的访客');
+    const forgedRay = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/knock', method: 'POST', headers: { 'content-type': 'application/json', 'cf-ray': 'forged', 'cf-connecting-ip': '198.51.100.8', 'x-forwarded-for': '198.51.100.77' } }, res => {
+        let text = '';
+        res.on('data', chunk => { text += chunk; });
+        res.on('end', () => resolve(JSON.parse(text)));
+      });
+      req.on('error', reject);
+      req.end(JSON.stringify({ name: 'same-name' }));
+    });
+    assert.notEqual(forgedRay.ticket, first.ticket, '普通反代上客户端自己填的 cf-ray 和 cf-connecting-ip 不能冒充别的访客');
   } finally { srv.kill(); await new Promise(r => setTimeout(r, 300)); fs.rmSync(D, { recursive: true, force: true }); }
 }
