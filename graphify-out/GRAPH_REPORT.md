@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~45,013 words
+- 44 files · ~45,148 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
 ## Summary
-- 718 nodes · 1207 edges · 33 communities (21 shown, 12 thin omitted)
+- 719 nodes · 1210 edges · 33 communities (21 shown, 12 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 29 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `c03defc4`
+- Built from commit: `6103e46d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -75,7 +75,7 @@ Cohesion: 0.06
 Nodes (68): addMessage(), api(), auth(), authFails, autoLog(), baseUrl(), beaconUrl(), brief() (+60 more)
 
 ### Community 1 - "app.js"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (57): ago(), aiSentence(), applyState(), badge(), call(), canReview(), copyBox(), enter() (+49 more)
 
 ### Community 2 - "bridge.js"
@@ -169,10 +169,10 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `server.js` be split into smaller, more focused modules?**
   _Cohesion score 0.0593607305936073 - nodes in this community are weakly interconnected._
 - **Why does `agentCard()` connect `lobby.js` to `package.json`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09643483343074226 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09435028248587571 - nodes in this community are weakly interconnected._
 - **Should `bridge.js` be split into smaller, more focused modules?**
   _Cohesion score 0.08250355618776671 - nodes in this community are weakly interconnected._
 - **Should `cli.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.08953900709219859 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09042553191489362 - nodes in this community are weakly interconnected._

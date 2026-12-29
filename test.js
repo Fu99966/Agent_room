@@ -383,7 +383,11 @@ async function publicModeTest(base) {
     });
     assert.equal(backendHostStatus, 403, '反代默认把 Host 写成后端地址时也不能建空间');
     assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"公网测试"}' })).status, 403, '公网模式下本机也要带上主人凭证');
+    const hostInfo = await (await fetch(`${U}/api/host`)).json();
+    assert.equal(hostInfo.canCreate, false, '没带主人凭证时不能建空间');
+    assert.equal(hostInfo.needsOwner, true, '公网模式要告诉本机页面需要主人凭证');
     const owner = fs.readFileSync(path.join(D, 'local-owner'), 'utf8').trim();
+    assert.equal((await (await fetch(`${U}/api/host`, { headers: { 'x-local-owner': owner } })).json()).canCreate, true);
     assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-local-owner': owner }, body: '{"name":"公网测试"}' })).status, 201);
     const txt = await (await viaCf('/')).text();
     assert.ok(txt.includes(`https://room.example.com${base}/knock`) && !txt.includes('.local:'), '从域名进来的门厅说明应只给域名地址');

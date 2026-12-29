@@ -282,7 +282,9 @@ function adminLink(base) {
     const last = s => Math.max(s.createdAt || 0, ...(s.messages || []).slice(-1).map(m => m.at || 0));
     const sp = Object.values(d.spaces || {}).sort((a, b) => last(b) - last(a))[0];
     const adm = sp && Object.values(sp.members || {}).find(m => m.role === 'admin');
-    return adm ? { name: sp.name, url: `${base}/s/${sp.id}#key=${adm.token}` } : null;
+    if (!adm) return null;
+    const owner = localOwnerKey();
+    return { name: sp.name, url: `${base}/s/${sp.id}#key=${adm.token}${owner ? `&owner=${owner}` : ''}` };
   } catch { return null; }
 }
 function localOwnerKey() {

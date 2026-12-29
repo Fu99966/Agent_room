@@ -641,7 +641,7 @@ async function api(req, res, url) {
   const p = url.pathname.split('/').filter(Boolean); // ['api','spaces',sid,...]
   const method = req.method;
 
-  if (method === 'GET' && p.length === 2 && p[1] === 'host') return send(res, 200, { canCreate: isLocal(req), hostKey: !!HOST_KEY });
+  if (method === 'GET' && p.length === 2 && p[1] === 'host') return send(res, 200, { canCreate: isLocal(req), hostKey: !!HOST_KEY, needsOwner: process.env.AIWS_PUBLIC === '1' });
 
   if (method === 'POST' && p.length === 2 && p[1] === 'spaces') {
     const b = await readBody(req);
@@ -1072,4 +1072,7 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 0;
 server.headersTimeout = 120000;
-server.listen(PORT, () => console.log(`AI 协作空间已启动：http://localhost:${PORT}`));
+server.listen(PORT, () => {
+  console.log(`AI 协作空间已启动：http://localhost:${PORT}`);
+  if (LOCAL_OWNER) console.log(`本机新建空间：http://localhost:${PORT}/#owner=${LOCAL_OWNER}`);
+});

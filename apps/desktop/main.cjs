@@ -129,7 +129,9 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
-  win.loadURL(`http://127.0.0.1:${roomPort}/`);
+  let owner = '';
+  try { owner = fs.readFileSync(path.join(app.getPath('userData'), 'data', 'local-owner'), 'utf8').trim(); } catch { }
+  win.loadURL(`http://127.0.0.1:${roomPort}/${owner ? `#owner=${encodeURIComponent(owner)}` : ''}`);
 }
 
 const gotLock = app.requestSingleInstanceLock();
