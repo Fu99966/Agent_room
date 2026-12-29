@@ -315,9 +315,11 @@ let empTok2;
     assert.equal(kn2.ticket, kn.ticket, '同一台机器重复敲门复用同一张取件码');
     try {
       const kn6 = await (await fetch(`http://[::1]:${PORT}/knock`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Grok-Ubuntu', host: 'ubuntu-edy' }) })).json();
-      assert.equal(kn6.ticket, kn.ticket, '本机 IPv6 敲门也应复用同一张取件码');
+      assert.notEqual(kn6.ticket, kn.ticket, 'IPv6 回环敲门不能领走 IPv4 回环上的取件码');
+      await req('POST', `/api/spaces/${S}/knocks/${kn6.ticket}/reject`, {}, admin);
     } catch (err) {
-      if (err && err.cause && err.cause.code !== 'ECONNREFUSED' && err.code !== 'ECONNREFUSED') throw err;
+      const code = err && (err.code || (err.cause && err.cause.code));
+      if (code !== 'ECONNREFUSED' && code !== 'EHOSTUNREACH' && code !== 'ENETUNREACH') throw err;
     }
     assert.equal((await fetch(`${B}/knock/${kn.ticket}?wait=0`)).status, 202, '未批准时是 pending');
     const empTok = (await req('POST', `/api/spaces/${S}/members`, { name: '普通员工' }, admin)).data.connect.claude.match(/Bearer ([^"]+)/)[1];
