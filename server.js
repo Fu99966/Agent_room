@@ -349,10 +349,23 @@ const HOST_KEY = process.env.AIWS_HOST_KEY || '';
 const isLoopback = req => /^(127\.|::1$|::ffff:127\.)/.test(req.socket.remoteAddress || '');
 // cloudflared 会加上这些头；看到它们就说明请求是从公网隧道转进来的，即使 TCP 连接来自本机
 const viaProxy = req => !!(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['cf-ray']);
-const localHostHeader = req => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(req.headers.host || ''));
-// 公网模式下，反代即使没带转发头，只要 Host 不是本机地址，就不能当成这台电脑的主人
-const isLocal = req => isLoopback(req) && !viaProxy(req) && (process.env.AIWS_PUBLIC !== '1' || localHostHeader(req));
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
+// 公网模式下反代也从本机连进来，默认 Host 还是 127.0.0.1，不能只看回环地址。本机主人凭 data/local-owner 口令新建空间。
+const LOCAL_OWNER_FILE = path.join(DATA_DIR, 'local-owner');
+function loadLocalOwner() {
+  if (process.env.AIWS_PUBLIC !== '1') return '';
+  try {
+    const existing = fs.readFileSync(LOCAL_OWNER_FILE, 'utf8').trim();
+    if (existing) return existing;
+  } catch { }
+  const key = crypto.randomBytes(24).toString('hex');
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  fs.writeFileSync(LOCAL_OWNER_FILE, key, { mode: 0o600 });
+  return key;
+}
+const LOCAL_OWNER = loadLocalOwner();
+const localOwnerOk = req => !!LOCAL_OWNER && safeEq(req.headers['x-local-owner'] || '', LOCAL_OWNER);
+const isLocal = req => process.env.AIWS_PUBLIC === '1' ? localOwnerOk(req) : (isLoopback(req) && !viaProxy(req));
 function mayCreateSpace(req, b) {
   if (isLocal(req)) return true;
   const k = req.headers['x-host-key'] || b.hostKey || '';

@@ -376,7 +376,15 @@ async function publicModeTest(base) {
       req.end('{"name":"x"}');
     });
     assert.equal(bareProxyStatus, 403, '反代没带转发头时，公网 Host 也不能建空间');
-    assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"公网测试"}' })).status, 201);
+    const backendHostStatus = await new Promise((resolve, reject) => {
+      const req = require('http').request({ hostname: '127.0.0.1', port: P, path: base + '/api/spaces', method: 'POST', headers: { 'content-type': 'application/json', host: `127.0.0.1:${P}` } }, res => { res.resume(); resolve(res.statusCode); });
+      req.on('error', reject);
+      req.end('{"name":"x"}');
+    });
+    assert.equal(backendHostStatus, 403, '反代默认把 Host 写成后端地址时也不能建空间');
+    assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"name":"公网测试"}' })).status, 403, '公网模式下本机也要带上主人凭证');
+    const owner = fs.readFileSync(path.join(D, 'local-owner'), 'utf8').trim();
+    assert.equal((await fetch(`${U}/api/spaces`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-local-owner': owner }, body: '{"name":"公网测试"}' })).status, 201);
     const txt = await (await viaCf('/')).text();
     assert.ok(txt.includes(`https://room.example.com${base}/knock`) && !txt.includes('.local:'), '从域名进来的门厅说明应只给域名地址');
     if (base) {

@@ -20,6 +20,14 @@ const store = {
 
 let S = null; // 当前状态
 let sid = null, tok = null;
+// 公网模式下，本机打开 http://localhost/#owner=… 才能新建空间。口令放在 # 后面，不会发给外站。
+const ownerFromHash = new URLSearchParams(location.hash.slice(1)).get('owner');
+if (ownerFromHash) {
+  sessionStorage.setItem('aiws-owner', ownerFromHash);
+  history.replaceState(null, '', location.pathname + location.search);
+}
+const localOwner = () => sessionStorage.getItem('aiws-owner') || '';
+const ownerHeaders = () => localOwner() ? { 'x-local-owner': localOwner() } : {};
 
 document.addEventListener('click', e => { const c = e.target.closest('[data-close]'); if (c) c.closest('dialog')?.close(); });
 document.addEventListener('input', e => { if (e.target.id === 'dProg' && e.target.nextElementSibling) e.target.nextElementSibling.textContent = e.target.value + '%'; });
@@ -53,7 +61,7 @@ function route() {
 
 function home() {
   show('home');
-  fetch(`${BASE}/api/host`).then(r => r.json()).then(h => {
+  fetch(`${BASE}/api/host`, { headers: ownerHeaders() }).then(r => r.json()).then(h => {
     if (h.canCreate) return;
     const f = $('#createForm');
     if (h.hostKey) { if (!f.hostKey) f.insertAdjacentHTML('afterbegin', '<label>主机口令<input name="hostKey" type="password" required autocomplete="off" /></label>'); }
@@ -78,7 +86,7 @@ $('#createForm').onsubmit = async e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target));
   try {
-    const r = await call('POST', `${BASE}/api/spaces`, f, f.hostKey ? { 'x-host-key': f.hostKey } : undefined);
+    const r = await call('POST', `${BASE}/api/spaces`, f, { ...ownerHeaders(), ...(f.hostKey ? { 'x-host-key': f.hostKey } : {}) });
     store.set(r.spaceId, { token: r.token, name: f.name, role: 'admin' });
     history.pushState(null, '', `${BASE}/s/${r.spaceId}`);
     route();

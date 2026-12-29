@@ -285,11 +285,19 @@ function adminLink(base) {
     return adm ? { name: sp.name, url: `${base}/s/${sp.id}#key=${adm.token}` } : null;
   } catch { return null; }
 }
+function localOwnerKey() {
+  if (!PUBLIC) return '';
+  try { return fs.readFileSync(path.join(DATA, 'local-owner'), 'utf8').trim(); } catch { return ''; }
+}
+function localHomeUrl() {
+  const key = localOwnerKey();
+  return key ? `http://localhost:${PORT}/#owner=${key}` : `http://localhost:${PORT}/`;
+}
 function openBrowser() {
   if (opened || flag('--no-open')) return;
   opened = true;
   const a = adminLink(`http://localhost:${PORT}`);
-  const url = a ? a.url : `http://localhost:${PORT}/`;
+  const url = a ? a.url : localHomeUrl();
   const [cmd, args] = process.platform === 'darwin' ? ['open', [url]] : process.platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : ['xdg-open', [url]];
   try { spawn(cmd, args, { stdio: 'ignore', detached: true }).unref(); } catch { }
 }
@@ -316,6 +324,7 @@ function banner(changed) {
   else if (BEHIND_PROXY) log('   反向代理模式：接受代理请求，不开临时公网隧道。');
   if (a) log(`   管理员页面：${opened || flag('--no-open') ? '' : '已在浏览器打开 · '}http://localhost:${PORT}`);
   else log(`   第一次使用：在打开的网页里创建空间`);
+  if (PUBLIC) log(`   本机新建空间：${localHomeUrl()}`);
   log(`   数据目录：${DATA}`);
   log(`   ${awake ? '已阻止电脑睡眠。' : ''}保持这个窗口开着；按 Ctrl+C 停止。`);
   log(line);
