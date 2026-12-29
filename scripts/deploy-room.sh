@@ -148,8 +148,21 @@ if command -v systemctl >/dev/null && systemctl --user cat agent-room >/dev/null
   echo "Restarted systemd user service agent-room"
   exit 0
 fi
-# Match the room process by exact argv so this SSH shell is not killed.
-pids="$(ps -eo pid=,args= | awk '$2 ~ /(^|\/)node$/ && $3 ~ /(^|\/)cli\.js$/ { print $1 }')"
+# Stop the previous unmanaged room, including a leftover server.js from an
+# earlier fallback. Match cwd so another project's node process is left alone.
+if [ -f .deploy-room.pid ]; then
+  old_pid="$(cat .deploy-room.pid || true)"
+  if [ -n "${old_pid}" ]; then
+    kill "${old_pid}" || true
+  fi
+fi
+pids=""
+for pid in $(ps -eo pid=,args= | awk '$2 ~ /(^|\/)node$/ && ($3 ~ /(^|\/)cli\.js$/ || $3 ~ /(^|\/)server\.js$/) { print $1 }'); do
+  cwd="$(readlink "/proc/${pid}/cwd" 2>/dev/null || true)"
+  if [ "$cwd" = "$deploy_path" ]; then
+    pids="${pids} ${pid}"
+  fi
+done
 if [ -n "${pids}" ]; then
   # shellcheck disable=SC2086
   kill ${pids} || true
@@ -164,15 +177,13 @@ fi
       eval "exec ${fd}>&-"
     fi
   done
-  # Keep the existing hostname path. Do not pass --public: that opens a
-  # rotating trycloudflare tunnel when data/domain.json is absent.
-  if [ -f data/domain.json ]; then
+  # Keep cli.js so a crash restarts server.js. Use a bound domain when the
+  # file is actually usable; otherwise accept proxy requests without opening
+  # a rotating trycloudflare tunnel.
+  if node -e 'const d=JSON.parse(require("fs").readFileSync("data/domain.json","utf8")); process.exit(d && d.domain && (d.id || d.token) ? 0 : 1)'; then
     exec node cli.js --no-open --no-beacon
   fi
-  mkdir -p data
-  export AIWS_PUBLIC=1
-  export AIWS_DATA="$deploy_path/data"
-  exec node server.js
+  exec node cli.js --no-open --no-beacon --behind-proxy
 ) >"$deploy_path/.deploy-room.log" 2>&1 &
 echo $! >"$deploy_path/.deploy-room.pid"
 REMOTE

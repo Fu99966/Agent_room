@@ -1,8 +1,8 @@
 {
   "cli.js": {
-    "mtime": 1798355288.1846905,
-    "seen": 1798355373.2427223,
-    "ast_hash": "5d7a07ced24424a19f21a5fed4b812f5",
+    "mtime": 1798526028.7371314,
+    "seen": 1798526110.8610547,
+    "ast_hash": "5103eadfc6d1672d207939cc8c59de7e",
     "semantic_hash": ""
   },
   "files.js": {
@@ -282,9 +282,9 @@
     "semantic_hash": ""
   },
   "scripts/deploy-room.sh": {
-    "mtime": 1798525671.2148852,
-    "seen": 1798525739.629557,
-    "ast_hash": "51d8266308610f6e6c30143fcdf4c7f5",
+    "mtime": 1798526032.2771232,
+    "seen": 1798526110.8610828,
+    "ast_hash": "96bdd44e7d4ec71333ca41a30dc62738",
     "semantic_hash": ""
   },
   "apps/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png": {
