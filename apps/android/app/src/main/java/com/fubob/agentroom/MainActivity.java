@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
   private ValueCallback<Uri[]> filePathCallback;
   private Uri roomOrigin;
   private boolean clearHistoryOnLoad;
+  private boolean roomReady;
 
   @SuppressLint("SetJavaScriptEnabled")
   @Override
@@ -65,9 +66,14 @@ public class MainActivity extends Activity {
 
       @Override
       public void onPageFinished(WebView view, String url) {
+        if ("about:blank".equals(url)) {
+          if (roomOrigin == null) view.clearHistory();
+          return;
+        }
         if (clearHistoryOnLoad && sameRoom(Uri.parse(url))) {
           view.clearHistory();
           clearHistoryOnLoad = false;
+          roomReady = true;
         }
       }
     });
@@ -191,6 +197,7 @@ public class MainActivity extends Activity {
     prefs.edit().putString("roomAddress", url).apply();
     connectPane.setVisibility(View.GONE);
     room.setVisibility(View.VISIBLE);
+    roomReady = false;
     clearHistoryOnLoad = true;
     room.loadUrl(url);
   }
@@ -233,20 +240,27 @@ public class MainActivity extends Activity {
     super.onActivityResult(requestCode, resultCode, data);
   }
 
+  private void leaveRoom() {
+    room.stopLoading();
+    roomOrigin = null;
+    roomReady = false;
+    clearHistoryOnLoad = false;
+    room.setVisibility(View.GONE);
+    connectPane.setVisibility(View.VISIBLE);
+    room.loadUrl("about:blank");
+    room.clearHistory();
+  }
+
   @Override
   public void onBackPressed() {
     if (room.getVisibility() == View.VISIBLE) {
-      if (room.canGoBack()) {
+      // History is cleared only after the new room page finishes. Until then,
+      // Back must return to the address form instead of about:blank.
+      if (roomReady && room.canGoBack()) {
         room.goBack();
         return;
       }
-      room.stopLoading();
-      room.loadUrl("about:blank");
-      room.clearHistory();
-      roomOrigin = null;
-      clearHistoryOnLoad = false;
-      room.setVisibility(View.GONE);
-      connectPane.setVisibility(View.VISIBLE);
+      leaveRoom();
       return;
     }
     super.onBackPressed();

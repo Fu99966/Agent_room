@@ -22,7 +22,12 @@ chmod 600 "$key" "$known"
 ssh_opts=(-i "$key" -o UserKnownHostsFile="$known" -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
 remote="${DEPLOY_USER}@${DEPLOY_HOST}"
 
-ssh "${ssh_opts[@]}" "$remote" "mkdir -p '$DEPLOY_PATH' && rm -rf '$DEPLOY_PATH/public' '$DEPLOY_PATH/skills' '$DEPLOY_PATH/plugin' && rm -f '$DEPLOY_PATH/cli.js' '$DEPLOY_PATH/server.js' '$DEPLOY_PATH/files.js' '$DEPLOY_PATH/lobby.js' '$DEPLOY_PATH/package.json' '$DEPLOY_PATH/LICENSE'"
+remote_path="$(printf '%q' "$DEPLOY_PATH")"
+remote_stage="$(printf '%q' "${DEPLOY_PATH%/}/.deploy-next")"
+
+# Upload into a staging directory first. The live room keeps serving until the
+# archive has arrived and extracted successfully.
+ssh "${ssh_opts[@]}" "$remote" "mkdir -p $remote_path && rm -rf $remote_stage && mkdir -p $remote_stage"
 tar -C "$ROOT" -czf - \
   --exclude .git \
   --exclude data \
@@ -31,7 +36,41 @@ tar -C "$ROOT" -czf - \
   --exclude dist-desktop \
   --exclude graphify-out \
   cli.js server.js files.js lobby.js package.json LICENSE public skills plugin \
-  | ssh "${ssh_opts[@]}" "$remote" "tar -xzf - -C '$DEPLOY_PATH'"
+  | ssh "${ssh_opts[@]}" "$remote" "tar -xzf - -C $remote_stage"
+
+ssh "${ssh_opts[@]}" "$remote" "cd $remote_path && bash -s" <<'REMOTE'
+set -euo pipefail
+stage=.deploy-next
+prev=.deploy-prev
+items=(cli.js server.js files.js lobby.js package.json LICENSE public skills plugin)
+for item in "${items[@]}"; do
+  if [ ! -e "$stage/$item" ]; then
+    echo "Staged deploy is missing $item" >&2
+    exit 1
+  fi
+done
+rm -rf "$prev"
+mkdir -p "$prev"
+restore() {
+  for item in "${items[@]}"; do
+    if [ -e "$prev/$item" ]; then
+      rm -rf "$item"
+      mv "$prev/$item" "$item"
+    fi
+  done
+}
+trap restore EXIT
+for item in "${items[@]}"; do
+  if [ -e "$item" ]; then
+    mv "$item" "$prev/$item"
+  fi
+done
+for item in "${items[@]}"; do
+  mv "$stage/$item" "$item"
+done
+trap - EXIT
+rm -rf "$prev" "$stage"
+REMOTE
 
 ssh "${ssh_opts[@]}" "$remote" "cd $(printf '%q' "$DEPLOY_PATH") && bash -s" <<'REMOTE'
 set -euo pipefail

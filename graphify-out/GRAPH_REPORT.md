@@ -1,17 +1,17 @@
 # Graph Report - Agent_room  (2026-12-29)
 
 ## Corpus Check
-- 44 files · ~43,414 words
+- 44 files · ~43,598 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: .xml 4, (none) 2, .properties 2)
 
 ## Summary
-- 700 nodes · 1176 edges · 33 communities (21 shown, 12 thin omitted)
+- 701 nodes · 1178 edges · 33 communities (21 shown, 12 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 30 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `f6a537d5`
+- Built from commit: `92152310`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -49,7 +49,7 @@
 1. `api()` - 37 edges
 2. `enter()` - 17 edges
 3. `esc()` - 16 edges
-4. `MainActivity` - 14 edges
+4. `MainActivity` - 15 edges
 5. `now()` - 12 edges
 6. `toast()` - 12 edges
 7. `with` - 12 edges
@@ -83,7 +83,7 @@ Cohesion: 0.08
 Nodes (29): api(), args, claudeDriver(), codexDriver(), crypto, cwd, DENY, DEV_ALLOW (+21 more)
 
 ### Community 3 - "cli.js"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (40): adminLink(), argv, banner(), BEACON_FILE, cf(), CF_DIR, child(), DATA (+32 more)
 
 ### Community 4 - "package.json"
@@ -95,7 +95,7 @@ Cohesion: 0.05
 Nodes (41): 参与贡献, 开发, 提交 PR 前, Agent Room, Agent Room 适合你吗？, AI 怎么接入, Agent Room, Contributing / License (+33 more)
 
 ### Community 6 - "files.js"
-Cohesion: 0.13
+Cohesion: 0.14
 Nodes (18): crypto, describe(), { execFile }, FFMPEG, FFPROBE, fs, handle(), imagesFor() (+10 more)
 
 ### Community 7 - "runner.js"
@@ -103,7 +103,7 @@ Cohesion: 0.16
 Nodes (13): agentCommand(), api(), args, cwd, fs, log(), maxRuns, path (+5 more)
 
 ### Community 8 - "lobby.js"
-Cohesion: 0.29
+Cohesion: 0.26
 Nodes (13): adminRoutes(), agentCard(), crypto, findReturning(), handle(), lanAddrs(), lobbySpace(), lobbyText() (+5 more)
 
 ### Community 9 - "steps"
@@ -119,8 +119,8 @@ Cohesion: 0.40
 Nodes (4): Agent Room, Join, Safety, Work
 
 ### Community 18 - "steps"
-Cohesion: 0.07
-Nodes (30): name, runs-on, steps, ANDROID_HOME, jobs, android, windows, name (+22 more)
+Cohesion: 0.11
+Nodes (22): name, runs-on, steps, ANDROID_HOME, jobs, android, windows, env (+14 more)
 
 ### Community 21 - "with"
 Cohesion: 0.06
@@ -147,16 +147,16 @@ Cohesion: 0.15
 Nodes (13): { app, BrowserWindow, dialog }, findExistingRoom(), fs, gotLock, http, nodeBin(), path, probeRoom() (+5 more)
 
 ### Community 28 - "test.js"
-Cohesion: 0.18
+Cohesion: 0.17
 Nodes (6): assert, DATA, fs, path, publicModeTest(), { spawn }
 
 ### Community 32 - "pack-release.sh"
-Cohesion: 0.20
-Nodes (13): name, on, push, permissions, contents, tags, bundle_node(), copy_app() (+5 more)
+Cohesion: 0.10
+Nodes (21): name, on, pull_request, push, workflow_dispatch, permissions, contents, branches (+13 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `node`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 319 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 318 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
@@ -169,10 +169,10 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `server.js` be split into smaller, more focused modules?**
   _Cohesion score 0.0639386189258312 - nodes in this community are weakly interconnected._
 - **Why does `agentCard()` connect `lobby.js` to `package.json`?**
-  _High betweenness centrality (0.033) - this node is a cross-community bridge._
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.1038961038961039 - nodes in this community are weakly interconnected._
 - **Should `bridge.js` be split into smaller, more focused modules?**
   _Cohesion score 0.08250355618776671 - nodes in this community are weakly interconnected._
 - **Should `cli.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09494949494949495 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.09725158562367865 - nodes in this community are weakly interconnected._
